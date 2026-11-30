@@ -1,0 +1,59 @@
+name: Test weekly payouts on staging
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: weekly-payouts-staging
+  cancel-in-progress: false
+
+jobs:
+  staging-payouts:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: staging
+    steps:
+      - name: Call the staging payout worker
+        env:
+          WEEKLY_PAYOUT_CRON_TOKEN: ${{ secrets.WEEKLY_PAYOUT_CRON_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          from urllib.error import HTTPError, URLError
+          from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+          class RejectRedirects(HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          token = os.environ.get("WEEKLY_PAYOUT_CRON_TOKEN")
+          if not token:
+              sys.exit("Missing the staging WEEKLY_PAYOUT_CRON_TOKEN secret.")
+
+          request = Request(
+              "https://handyman-on-the-go.onrender.com/api/internal/weekly-payouts",
+              method="POST",
+              headers={"Authorization": f"Bearer {token}"},
+          )
+          try:
+              with build_opener(RejectRedirects()).open(request, timeout=600) as response:
+                  summary = json.load(response)
+          except HTTPError as error:
+              sys.exit(f"Staging worker returned HTTP {error.code}. Check the Render logs.")
+          except (URLError, TimeoutError, ValueError):
+              sys.exit("Could not read the staging worker response. Check Render before rerunning.")
+
+          if not isinstance(summary, dict) or any(
+              type(summary.get(key)) is not int for key in ("processed", "errors")
+          ):
+              sys.exit("Unexpected response from the staging worker. Check Render before rerunning.")
+
+          print(f"Processed: {summary['processed']}. Errors: {summary['errors']}.")
+          if summary["errors"]:
+              sys.exit(1)
+          PY
