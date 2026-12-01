@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import PushNotificationSettings from "./push-notification-settings";
 import { createClient } from "@/lib/supabase/client";
 
 type NotificationRow = {
@@ -144,6 +145,7 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
             <span>Recent updates</span>
             {unreadCount > 0 && <button type="button" onClick={markAllAsRead}>Mark all as read</button>}
           </div>
+          <PushNotificationSettings />
           {error && <p className="shared-notifications-error" role="alert">{error}</p>}
           {loading ? <p className="shared-notifications-empty">Loading your notifications…</p> :
             items.length === 0 ? <p className="shared-notifications-empty">Important offer and booking updates will appear here.</p> :
