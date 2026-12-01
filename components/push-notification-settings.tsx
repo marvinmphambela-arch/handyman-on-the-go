@@ -8,30 +8,52 @@ const supported = () => window.isSecureContext && "serviceWorker" in navigator
 export default function PushNotificationSettings() {
   const [available, setAvailable] = useState(false);
   const [enabled, setEnabled] = useState(false);
+  const [permission, setPermission] = useState<NotificationPermission>("default");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     if (!supported()) return;
     setAvailable(true);
-    void (async () => {
+    let cancelled = false;
+    async function refresh() {
+      setPermission(Notification.permission);
+      if (Notification.permission !== "granted") {
+        setEnabled(false);
+        return;
+      }
       const registration = await navigator.serviceWorker.getRegistration();
       const subscription = await registration?.pushManager.getSubscription();
-      if (!subscription) return;
+      if (!subscription) {
+        if (!cancelled) setEnabled(false);
+        return;
+      }
       const response = await fetch("/api/push/subscription", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ endpoint: subscription.endpoint, check: true })
       });
-      setEnabled(response.status === 204);
-    })().catch(() => {});
+      if (!cancelled) setEnabled(response.status === 204);
+    }
+    const refreshOnReturn = () => { void refresh().catch(() => {}); };
+    refreshOnReturn();
+    window.addEventListener("focus", refreshOnReturn);
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshOnReturn);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+    };
   }, []);
 
   async function update() {
     setBusy(true);
     setMessage("");
     try {
-      if (!enabled && await Notification.requestPermission() !== "granted") {
+      const nextPermission = Notification.permission === "granted"
+        ? "granted" : await Notification.requestPermission();
+      setPermission(nextPermission);
+      if (nextPermission !== "granted") {
         setMessage("Allow notifications in your device settings to receive alerts.");
         return;
       }
@@ -40,7 +62,7 @@ export default function PushNotificationSettings() {
       const active = registration.active ? registration : await navigator.serviceWorker.ready;
       let subscription = await active.pushManager.getSubscription();
 
-      if (!enabled && !subscription) {
+      if (!subscription) {
         const response = await fetch("/api/push/subscription", { cache: "no-store" });
         const { publicKey } = await response.json();
         if (!publicKey) {
@@ -56,14 +78,12 @@ export default function PushNotificationSettings() {
         const response = await fetch("/api/push/subscription", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(enabled ? { endpoint: subscription.endpoint, unsubscribe: true } : subscription.toJSON())
+          body: JSON.stringify(subscription.toJSON())
         });
         if (!response.ok) throw new Error("Subscription update failed.");
-        if (enabled) await subscription.unsubscribe();
       }
 
-      setEnabled(!enabled);
-      setMessage(enabled ? "Device alerts are off." : "Device alerts are on.");
+      setEnabled(true);
     } catch {
       setMessage("We couldn’t update device alerts. Please try again.");
     } finally {
@@ -74,9 +94,13 @@ export default function PushNotificationSettings() {
   if (!available) return null;
 
   return <div>
-    <button type="button" className="btn btn-secondary" disabled={busy} onClick={update}>
-      {enabled ? "Turn off device alerts" : "Enable device alerts"}
-    </button>
+    {enabled || permission === "denied" ? (
+      <p className="form-hint">Manage device alerts in your device’s notification settings.</p>
+    ) : (
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={update}>
+        Allow device alerts
+      </button>
+    )}
     {message && <p role="status">{message}</p>}
   </div>;
 }
