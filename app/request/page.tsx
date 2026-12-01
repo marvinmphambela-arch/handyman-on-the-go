@@ -9,6 +9,34 @@ const categories = ["Plumbing", "Electrical", "Painting & Decorating", "Carpentr
 const steps = ["The job", "Location", "Review"];
 const photoAccept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
 
+async function prepareCameraPhoto(file: File): Promise<File> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Camera image could not be opened."));
+      image.src = url;
+    });
+
+    const scale = Math.min(1, 2048 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Camera image could not be prepared.");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!jpeg || jpeg.type !== "image/jpeg") throw new Error("Camera image could not be converted.");
+    return new File([jpeg], `Camera photo ${Date.now()}.jpg`, { type: "image/jpeg" });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export default function NewRequestPage() {
   const [step, setStep] = useState(0);
   const [service, setService] = useState("Plumbing");
@@ -25,6 +53,7 @@ export default function NewRequestPage() {
   const [addressSelected, setAddressSelected] = useState(false);
   const [jobLatitude, setJobLatitude] = useState<number | null>(null);
   const [jobLongitude, setJobLongitude] = useState<number | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoUploadWarning, setPhotoUploadWarning] = useState("");
   const [saved, setSaved] = useState(false);
@@ -74,9 +103,8 @@ export default function NewRequestPage() {
     setStep((current) => Math.min(2, current + 1));
   }
 
-  function handlePhotos(files: FileList | null) {
-    if (!files?.length) return;
-    const selected = Array.from(files);
+  function handlePhotos(selected: File[]) {
+    if (!selected.length) return;
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
     if (photos.length + selected.length > 4) {
       setError("Please choose no more than 4 photos.");
@@ -94,6 +122,18 @@ export default function NewRequestPage() {
     }
     setError("");
     setPhotos((current) => [...current, ...selected]);
+  }
+
+  async function handleCameraPhoto(file: File) {
+    setPreparingPhoto(true);
+    setError("");
+    try {
+      handlePhotos([await prepareCameraPhoto(file)]);
+    } catch {
+      setError("We couldn’t prepare that camera photo. Take it again or choose a JPG, PNG or WebP from your device.");
+    } finally {
+      setPreparingPhoto(false);
+    }
   }
 
   async function submitRequest() {
@@ -194,21 +234,23 @@ export default function NewRequestPage() {
               <Paperclip size={18}/><span>Choose photos from your device</span>
               <small>JPG, PNG or WebP · Up to 4 photos · 10 MB maximum each</small>
             </label>
-            <input className="visually-hidden" id="photos" type="file" accept={photoAccept} multiple onChange={(event) => {
-              handlePhotos(event.currentTarget.files);
+            <input className="visually-hidden" id="photos" type="file" accept={photoAccept} multiple disabled={preparingPhoto} onChange={(event) => {
+              handlePhotos(Array.from(event.currentTarget.files ?? []));
               event.currentTarget.value = "";
             }}/>
             <label className="upload-box" htmlFor="camera-photo">
               <Camera size={18}/><span>Open camera</span>
             </label>
-            <input className="visually-hidden" id="camera-photo" type="file" accept={photoAccept} capture="environment" onChange={(event) => {
-              handlePhotos(event.currentTarget.files);
+            <input className="visually-hidden" id="camera-photo" type="file" accept="image/*" capture="environment" disabled={preparingPhoto || photos.length >= 4} onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
+              if (file) void handleCameraPhoto(file);
             }}/>
+            {preparingPhoto && <p className="form-hint" role="status">Preparing camera photo…</p>}
             {photos.length > 0 && <ul className="file-list">
               {photos.map((file, index) => <li key={index}>
                 <span>{file.name}</span>{" "}
-                <button className="btn btn-secondary" type="button" aria-label={`Remove photo ${index + 1}: ${file.name}`} onClick={() => {
+                <button className="btn btn-secondary" type="button" disabled={preparingPhoto} aria-label={`Remove photo ${index + 1}: ${file.name}`} onClick={() => {
                   setPhotos((current) => current.filter((_, photoIndex) => photoIndex !== index));
                   setError("");
                 }}>Remove</button>
@@ -244,7 +286,7 @@ export default function NewRequestPage() {
           <div className="privacy-note">Your selected payment method will be saved with this request and shown to matching handymen before they make an offer. You can review offers before accepting one.</div>
         </div>}
         {error && <div className="form-error" role="alert">{error}{error.startsWith("Please sign in") && <> <Link href="/login">Sign in here</Link>.</>}</div>}
-        <div className="form-actions">{step > 0 && <button className="btn btn-outline-dark" type="button" disabled={saving} onClick={() => {setError("");setStep((current) => current - 1);}}>Back</button>}{step < 2 ? <button className="btn btn-orange" type="button" onClick={next}>Continue <ArrowRight size={16}/></button> : <button className="btn btn-orange" type="button" disabled={saving} onClick={submitRequest}>{saving ? "Saving..." : "Submit job request"} <Check size={16}/></button>}</div>
+        <div className="form-actions">{step > 0 && <button className="btn btn-outline-dark" type="button" disabled={saving} onClick={() => {setError("");setStep((current) => current - 1);}}>Back</button>}{step < 2 ? <button className="btn btn-orange" type="button" disabled={preparingPhoto} onClick={next}>Continue <ArrowRight size={16}/></button> : <button className="btn btn-orange" type="button" disabled={saving} onClick={submitRequest}>{saving ? "Saving..." : "Submit job request"} <Check size={16}/></button>}</div>
       </section>}
       <p className="request-footnote">Handyman on the Go · Your Home. Your Choice. Your Handyman.</p>
     </div>
