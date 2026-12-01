@@ -172,7 +172,25 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
                         <p>{item.message}</p>
                         <small>{timeLabel(item.created_at)}</small>
                         <div className="shared-notification-actions">
-                          <Link href={href} onClick={() => { if (!item.read_at) void markAsRead(item.id); }}>{isNewJob ? "View job opportunities" : "View booking"}</Link>
+                          <Link href={href} onClick={(event) => {
+                            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                            if (role === "customer" && item.job_id) {
+                              const card = document.getElementById(`job-${item.job_id}`);
+                              if (card) {
+                                event.preventDefault();
+                                const group = card.closest<HTMLDetailsElement>("details.customer-job-group");
+                                if (group) group.open = true;
+                                const details = card.querySelector<HTMLDetailsElement>("details.customer-job-details");
+                                if (details) details.open = true;
+                                if (window.location.hash !== new URL(href, window.location.href).hash) {
+                                  window.history.pushState(null, "", href);
+                                }
+                                card.focus({ preventScroll: true });
+                                card.scrollIntoView({ block: "start" });
+                              }
+                            }
+                            if (!item.read_at) void markAsRead(item.id);
+                          }}>{isNewJob ? "View job opportunities" : "View booking"}</Link>
                           {!item.read_at && <button type="button" onClick={() => void markAsRead(item.id)}>Mark as read</button>}
                         </div>
                       </div>
