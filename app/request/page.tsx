@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, MapPin, Paperclip, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, CheckCircle2, MapPin, Paperclip, Wrench } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 const categories = ["Plumbing", "Electrical", "Painting & Decorating", "Carpentry", "Building & Renovations", "Gardening & Outdoor", "Cleaning", "Appliance Repairs", "Roofing & Gutters", "Locks & Security", "Furniture Assembly", "General Home Repairs", "Other Home Services"];
 const steps = ["The job", "Location", "Review"];
+const photoAccept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
 
 export default function NewRequestPage() {
   const [step, setStep] = useState(0);
@@ -74,10 +75,10 @@ export default function NewRequestPage() {
   }
 
   function handlePhotos(files: FileList | null) {
-    if (!files) return;
+    if (!files?.length) return;
     const selected = Array.from(files);
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-    if (selected.length > 4) {
+    if (photos.length + selected.length > 4) {
       setError("Please choose no more than 4 photos.");
       return;
     }
@@ -92,7 +93,7 @@ export default function NewRequestPage() {
       return;
     }
     setError("");
-    setPhotos(selected);
+    setPhotos((current) => [...current, ...selected]);
   }
 
   async function submitRequest() {
@@ -187,7 +188,33 @@ export default function NewRequestPage() {
           <label className="field-label" htmlFor="job-title">Give your job a short title</label><input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Leaking kitchen tap" maxLength={90}/>
           <label className="field-label" htmlFor="description">Describe what needs to be done</label><textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Tell the handyman what happened, what needs fixing and any useful details..." rows={5} maxLength={1200}/><div className="field-meta">{description.length}/1200 characters</div>
           <label className="field-label">How urgent is it?</label><div className="urgency-options">{[["standard","Standard","Schedule at a suitable time"],["urgent","Urgent","As soon as possible"],["emergency","Emergency","Needs immediate attention"]].map(([value,label,detail])=><button type="button" key={value} onClick={() => setUrgency(value)} className={urgency === value ? "urgency-option selected" : "urgency-option"}><b>{label}</b><small>{detail}</small></button>)}</div>
-          <label className="field-label" htmlFor="photos">Add photos (optional, up to 4)</label><label className="upload-box" htmlFor="photos"><Paperclip size={18}/><span>Choose photos from your device</span><small>JPG, PNG or WebP · Up to 4 photos · 10 MB maximum each</small></label><input className="visually-hidden" id="photos" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple onChange={(e) => handlePhotos(e.target.files)}/>{photos.length > 0 && <p className="file-list">{photos.map((file) => file.name).join(" · ")}</p>}
+          <p className="field-label" id="job-photos-label">Add photos (optional, up to 4)</p>
+          <div role="group" aria-labelledby="job-photos-label">
+            <label className="upload-box" htmlFor="photos">
+              <Paperclip size={18}/><span>Choose photos from your device</span>
+              <small>JPG, PNG or WebP · Up to 4 photos · 10 MB maximum each</small>
+            </label>
+            <input className="visually-hidden" id="photos" type="file" accept={photoAccept} multiple onChange={(event) => {
+              handlePhotos(event.currentTarget.files);
+              event.currentTarget.value = "";
+            }}/>
+            <label className="upload-box" htmlFor="camera-photo">
+              <Camera size={18}/><span>Open camera</span>
+            </label>
+            <input className="visually-hidden" id="camera-photo" type="file" accept={photoAccept} capture="environment" onChange={(event) => {
+              handlePhotos(event.currentTarget.files);
+              event.currentTarget.value = "";
+            }}/>
+            {photos.length > 0 && <ul className="file-list">
+              {photos.map((file, index) => <li key={index}>
+                <span>{file.name}</span>{" "}
+                <button className="btn btn-secondary" type="button" aria-label={`Remove photo ${index + 1}: ${file.name}`} onClick={() => {
+                  setPhotos((current) => current.filter((_, photoIndex) => photoIndex !== index));
+                  setError("");
+                }}>Remove</button>
+              </li>)}
+            </ul>}
+          </div>
         </div>}
         {step === 1 && <div className="form-step"><div className="step-kicker">STEP 2 OF 3</div><h2>Where is the job?</h2><p className="form-hint">Enter the location where the work is needed.</p>
           <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>For now, enter the job location manually.</small></span></div>
