@@ -26,6 +26,14 @@ export async function POST(request: Request) {
     return Response.json({ error: "invalid_vapid_key_pair" }, { status: 503 });
   }
 
+  try {
+    const url = new URL(subject);
+    if (url.protocol !== "mailto:" && url.protocol !== "https:") throw new Error();
+    if (subject !== subject.trim()) throw new Error();
+  } catch {
+    return Response.json({ error: "invalid_vapid_subject" }, { status: 503 });
+  }
+
   const input = await request.json().catch(() => null);
   const id = input?.id;
   if (typeof id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
@@ -55,7 +63,7 @@ export async function POST(request: Request) {
     } catch (failure) {
       const status = (failure as { statusCode?: number }).statusCode;
       if (status !== 404 && status !== 410) {
-        const providerError = failure as { body?: unknown };
+        const providerError = failure as { body?: unknown; code?: unknown; message?: unknown };
         let reason: string | undefined;
         if (typeof providerError.body === "string") {
           try {
@@ -65,6 +73,14 @@ export async function POST(request: Request) {
           } catch {
             // Provider bodies can contain subscription details, so never log them.
           }
+        }
+        const transportCodes = ["ENOTFOUND", "EAI_AGAIN", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EHOSTUNREACH", "ENETUNREACH", "EPIPE", "CERT_HAS_EXPIRED", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "ERR_TLS_CERT_ALTNAME_INVALID"];
+        if (!reason && typeof providerError.code === "string" && transportCodes.includes(providerError.code)) {
+          reason = providerError.code;
+        } else if (!reason && providerError.message === "Socket timeout") {
+          reason = "SocketTimeout";
+        } else if (!reason && typeof status !== "number") {
+          reason = "LocalPushError";
         }
         const detail = { status: typeof status === "number" ? status : null, reason };
         console.warn("Push provider delivery failed.", { notificationId: id, ...detail });
