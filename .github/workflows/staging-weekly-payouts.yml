@@ -2,6 +2,9 @@ name: Test weekly payouts on staging
 
 on:
   workflow_dispatch:
+  schedule:
+    # Monday at 19:00 SAST (UTC+2).
+    - cron: "0 17 * * 1"
 
 permissions: {}
 
