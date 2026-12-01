@@ -211,7 +211,7 @@ export default async function HandymanDashboard() {
           {job.photoUrls && job.photoUrls.length > 0 && <JobPhotoGallery photos={job.photoUrls} />}
           <p className="form-hint">{job.suburb ? job.suburb + ", " : ""}{job.city}</p>
           <p className="privacy-note">Customer contact details and exact street address are hidden to protect privacy.</p>
-          <HandymanOfferForm jobId={job.id} />
+          <HandymanOfferForm jobId={job.id} service={category ?? ""} city={job.city} suburb={job.suburb} urgency={job.urgency} />
         </article>;
       })}</div>}
         </>}
