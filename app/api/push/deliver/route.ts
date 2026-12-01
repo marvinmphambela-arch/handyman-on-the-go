@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createECDH, createHash, timingSafeEqual } from "node:crypto";
 import { sendNotification } from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -16,6 +16,15 @@ export async function POST(request: Request) {
 
   const { WEB_PUSH_PUBLIC_KEY: publicKey, WEB_PUSH_PRIVATE_KEY: privateKey, WEB_PUSH_SUBJECT: subject } = process.env;
   if (!publicKey || !privateKey || !subject) return new Response(null, { status: 503 });
+
+  try {
+    const key = createECDH("prime256v1");
+    key.setPrivateKey(Buffer.from(privateKey, "base64url"));
+    if (key.getPublicKey().toString("base64url") !== publicKey) throw new Error();
+  } catch {
+    console.warn("Push delivery configuration has invalid or mismatched VAPID keys.");
+    return Response.json({ error: "invalid_vapid_key_pair" }, { status: 503 });
+  }
 
   const input = await request.json().catch(() => null);
   const id = input?.id;
@@ -45,15 +54,31 @@ export async function POST(request: Request) {
       });
     } catch (failure) {
       const status = (failure as { statusCode?: number }).statusCode;
-      if (status !== 404 && status !== 410) throw failure;
+      if (status !== 404 && status !== 410) {
+        const providerError = failure as { body?: unknown };
+        let reason: string | undefined;
+        if (typeof providerError.body === "string") {
+          try {
+            const code = JSON.parse(providerError.body)?.reason;
+            const known = ["BadJwtToken", "BadVapidToken", "VapidPkHashMismatch", "BadWebPushRequest", "BadPayload", "Forbidden", "TooManyRequests"];
+            if (typeof code === "string" && known.includes(code)) reason = code;
+          } catch {
+            // Provider bodies can contain subscription details, so never log them.
+          }
+        }
+        const detail = { status: typeof status === "number" ? status : null, reason };
+        console.warn("Push provider delivery failed.", { notificationId: id, ...detail });
+        return detail;
+      }
       await admin.from("push_subscriptions").delete().eq("endpoint", endpoint)
         .eq("recipient_id", notification.recipient_id).eq("p256dh", p256dh);
     }
   }));
 
-  if (results.some(result => result.status === "rejected")) {
+  const failures = results.flatMap(result => result.status === "rejected" ? [{ status: null, reason: undefined }] : result.value ? [result.value] : []);
+  if (failures.length) {
     console.warn("One or more browser push alerts could not be delivered.", { notificationId: id });
-    return new Response(null, { status: 502 });
+    return Response.json({ error: "push_delivery_failed", failures }, { status: 502 });
   }
   return new Response(null, { status: 204 });
 }
