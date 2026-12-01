@@ -23,6 +23,8 @@ const styles: Record<string, { icon: string; tone: string }> = {
   offer_accepted: { icon: "🎉", tone: "success" },
   offer_not_selected: { icon: "↗", tone: "muted" },
   handyman_en_route: { icon: "🚗", tone: "travel" },
+  handyman_arrival_requested: { icon: "📍", tone: "travel" },
+  customer_confirmed_start: { icon: "✓", tone: "success" },
   work_started: { icon: "🛠️", tone: "work" },
   job_completed: { icon: "✓", tone: "success" },
   booking_cancelled: { icon: "⚠️", tone: "warning" },
@@ -75,10 +77,9 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
         if (!active) return;
         void loadNotifications();
         if (
-          role === "customer" &&
           payload.eventType === "INSERT" &&
-          payload.new.recipient_role === "customer" &&
-          payload.new.notification_type === "handyman_offer_received"
+          payload.new.recipient_role === role &&
+          ["handyman_offer_received", "handyman_arrival_requested", "customer_confirmed_start"].includes(payload.new.notification_type)
         ) {
           router.refresh();
         }
