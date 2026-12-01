@@ -5,6 +5,7 @@ import VerificationActions from "./verification-actions";
 import CancellationReviewActions from "./cancellation-review-actions";
 import AccountManagement from "./account-management";
 import JobsBookingsManagement from "./jobs-bookings-management";
+import PayoutsManagement from "./payouts-management";
 import FairPriceCatalogue from "./fairprice-catalogue";
 
 type Submission = {
@@ -126,7 +127,8 @@ export default async function AdminDashboard() {
     ["fairprice", "FairPrice catalogue"],
     ["verification", "Handyman verification"],
     ["cancellations", "Cancellation requests"],
-    ["jobs-bookings", "Jobs & bookings"]
+    ["jobs-bookings", "Jobs & bookings"],
+    ["payouts", "Payouts"]
   ];
 
   return <main className="request-page" style={{ minHeight: "100vh", background: "#f7f8fa" }}>
@@ -236,6 +238,9 @@ export default async function AdminDashboard() {
               {item.status === "under_review" ? <VerificationActions handymanId={item.handyman_id} /> : <p className="privacy-note">This submission has already been reviewed.</p>}
             </article>;
           })}
+        </AdminSection>
+        <AdminSection id="payouts" eyebrow="07 · PAYOUTS" title="Payouts" description="Search instant and weekly payouts and check their recorded transfer status" accent="#07549a">
+          <PayoutsManagement />
         </AdminSection>
       </div>
     </div>
