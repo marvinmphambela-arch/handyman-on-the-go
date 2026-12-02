@@ -21,6 +21,7 @@ type DashboardJob = {
   description: string;
   suburb: string | null;
   city: string;
+  province: string | null;
   urgency: string;
   payment_method: string | null;
   created_at: string;
@@ -105,7 +106,7 @@ export default async function HandymanDashboard() {
 
   const [opportunitiesResult, rejectedOffersResult, bookingsResult, notificationsResult, walletResult, walletTransactionsResult, earningsResult, payoutsResult, carryforwardsResult, earningsSummaryResult] = await Promise.all([
     supabase.from("jobs")
-      .select("id, title, description, suburb, city, urgency, payment_method, created_at, service_categories(name)")
+      .select("id, title, description, suburb, city, province, urgency, payment_method, created_at, service_categories(name)")
       .eq("status", "open")
       .order("created_at", { ascending: false }),
     supabase.from("job_offers")
@@ -131,7 +132,7 @@ export default async function HandymanDashboard() {
   const rejectedJobIds = [...new Set((rejectedOffersResult.data ?? []).map(offer => offer.job_id))];
   const rejectedJobsResult = rejectedJobIds.length > 0
     ? await supabase.from("jobs")
-        .select("id, title, description, suburb, city, urgency, created_at, service_categories(name)")
+        .select("id, title, description, suburb, city, province, urgency, created_at, service_categories(name)")
         .in("id", rejectedJobIds)
         .order("created_at", { ascending: false })
     : { data: [] as DashboardJob[] };
@@ -211,7 +212,7 @@ export default async function HandymanDashboard() {
           {job.photoUrls && job.photoUrls.length > 0 && <JobPhotoGallery photos={job.photoUrls} />}
           <p className="form-hint">{job.suburb ? job.suburb + ", " : ""}{job.city}</p>
           <p className="privacy-note">Customer contact details and exact street address are hidden to protect privacy.</p>
-          <HandymanOfferForm jobId={job.id} service={category ?? ""} city={job.city} suburb={job.suburb} urgency={job.urgency} />
+          <HandymanOfferForm jobId={job.id} service={category ?? ""} city={job.city} suburb={job.suburb} urgency={job.urgency} province={job.province} />
         </article>;
       })}</div>}
         </>}
