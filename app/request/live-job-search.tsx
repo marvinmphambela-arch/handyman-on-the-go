@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Radar } from "lucide-react";
+import CustomerSearchMap from "./customer-search-map";
 import AcceptOfferButton from "@/components/accept-offer-button";
 import { createClient } from "@/lib/supabase/client";
 import { arrivalLabel } from "@/lib/arrival-label";
@@ -18,11 +18,13 @@ type SearchState = {
   }[];
 };
 
-export default function LiveJobSearch({ jobId, title, location, photoWarning }: {
+export default function LiveJobSearch({ jobId, title, location, photoWarning, latitude, longitude }: {
   jobId: string;
   title: string;
   location: string;
   photoWarning: string;
+  latitude: number | null;
+  longitude: number | null;
 }) {
   const [search, setSearch] = useState<SearchState | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -76,7 +78,6 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning }: 
 
   return <section className="request-card" aria-labelledby="live-search-heading">
     <div role="status">
-      <Radar size={32} aria-hidden="true" />
       <h2 id="live-search-heading">{heading}</h2>
       {!isClosed && !unavailable && offers.length === 0 && search && <p>
         {search.matched_at_posting
@@ -85,6 +86,7 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning }: 
       </p>}
       {unavailable && <p>Live updates are temporarily unavailable. We’ll keep trying while this page is open.</p>}
     </div>
+    <CustomerSearchMap latitude={latitude} longitude={longitude} searching={!isClosed && !unavailable && offers.length === 0} />
     <p><strong>{title}</strong> · {location}</p>
     {photoWarning && <p className="form-error" role="alert">{photoWarning}</p>}
     {!isClosed && offers.length > 0 && <div className="job-list">
