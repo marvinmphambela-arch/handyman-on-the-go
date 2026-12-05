@@ -3,9 +3,24 @@ import "./globals.css";
 import StartupLogo from "./startup-logo";
 import styles from "./loading.module.css";
 
+const ipadViewportSizes = [
+  [744, 1133], [768, 1024], [810, 1080], [820, 1180], [834, 1112],
+  [834, 1194], [834, 1210], [1024, 1366], [1032, 1376],
+];
+
 export const metadata: Metadata = {
   title: "Handyman on the Go™ | Your Home. Your Choice. Your Handyman.",
-  description: "A smarter way to connect with local home-service professionals across Gauteng, South Africa."
+  description: "A smarter way to connect with local home-service professionals across Gauteng, South Africa.",
+  appleWebApp: {
+    capable: true,
+    title: "Handyman on the Go",
+    startupImage: ipadViewportSizes.flatMap(([width, height]) =>
+      ["portrait", "landscape"].map(orientation => ({
+        url: `/startup/ipad-${width}x${height}-${orientation}.png`,
+        media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: 2) and (orientation: ${orientation})`,
+      }))
+    ),
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
