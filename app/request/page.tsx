@@ -48,9 +48,11 @@ export default function NewRequestPage() {
   const [paymentMethod, setPaymentMethod] = useState<"platform" | "direct_eft">("platform");
   const [suburb, setSuburb] = useState("");
   const [city, setCity] = useState("Johannesburg");
-  const [address, setAddress] = useState("");
+  const [addressWithoutNumber, setAddressWithoutNumber] = useState("");
+  const [houseNumber, setHouseNumber] = useState("");
+  const address = [houseNumber.trim(), addressWithoutNumber].filter(Boolean).join(" ");
   const [addressQuery, setAddressQuery] = useState("");
-  const [addressSuggestions, setAddressSuggestions] = useState<Array<{ label: string; suburb: string; city: string; latitude: number; longitude: number }>>([]);
+  const [addressSuggestions, setAddressSuggestions] = useState<Array<{ label: string; addressWithoutNumber: string; houseNumber: string; suburb: string; city: string; latitude: number; longitude: number }>>([]);
   const [addressSearching, setAddressSearching] = useState(false);
   const [addressSelected, setAddressSelected] = useState(false);
   const [jobLatitude, setJobLatitude] = useState<number | null>(null);
@@ -74,13 +76,18 @@ export default function NewRequestPage() {
         const data = await response.json();
         const results = (data.features ?? []).map((feature: any) => {
           const p = feature.properties ?? {};
-          const suburbName = p.suburb || p.district || p.locality || p.name || "";
+          const suburbName = p.suburb || p.district || p.locality || (p.name !== p.housenumber ? p.name : "") || "";
           const cityName = p.city || p.county || p.state || "Gauteng";
-          const label = [p.name, p.street, p.housenumber, suburbName, cityName, "South Africa"].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
+          const number = typeof p.housenumber === "string" || typeof p.housenumber === "number"
+            ? String(p.housenumber).trim() : "";
+          const place = p.name && String(p.name).trim() !== number ? p.name : "";
+          const street = p.street || place;
+          const addressWithoutNumber = [...new Set([street, place, suburbName, cityName, "South Africa"].filter(Boolean))].join(", ");
+          const label = [number, addressWithoutNumber].filter(Boolean).join(" ");
           const coordinates = feature.geometry?.coordinates ?? [];
-          return { label, suburb: suburbName, city: cityName, longitude: Number(coordinates[0]), latitude: Number(coordinates[1]) };
+          return { label, addressWithoutNumber, houseNumber: number, suburb: suburbName, city: cityName, longitude: Number(coordinates[0]), latitude: Number(coordinates[1]) };
         }).filter((item: { label: string }) => item.label);
-        setAddressSuggestions(results);
+        if (!controller.signal.aborted) setAddressSuggestions(results);
       } catch (err) {
         if (!controller.signal.aborted) setAddressSuggestions([]);
       } finally {
@@ -261,12 +268,17 @@ export default function NewRequestPage() {
           </div>
         </div>}
         {step === 1 && <div className="form-step"><div className="step-kicker">STEP 2 OF 3</div><h2>Where is the job?</h2><p className="form-hint">Enter the location where the work is needed.</p>
-          <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>For now, enter the job location manually.</small></span></div>
+          <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>Select a street or address, then check the house number.</small></span></div>
           <label className="field-label" htmlFor="address-search">Search for the job address</label>
-          <input id="address-search" value={addressQuery} onChange={(e) => { setAddressQuery(e.target.value); setAddressSelected(false); setAddress(""); setJobLatitude(null); setJobLongitude(null); setAddressSuggestions([]); }} placeholder="Start typing a street, suburb or building..." autoComplete="off"/>
+          <input id="address-search" value={addressQuery} onChange={(e) => { setAddressQuery(e.target.value); setAddressSelected(false); setAddressWithoutNumber(""); setHouseNumber(""); setAddressSearching(false); setJobLatitude(null); setJobLongitude(null); setAddressSuggestions([]); }} placeholder="Start typing a street, suburb or building..." autoComplete="off"/>
           {addressSearching && <p className="form-hint">Searching addresses…</p>}
-          {addressSuggestions.length > 0 && <div className="address-suggestions" role="listbox" aria-label="Address suggestions">{addressSuggestions.map((item, index) => <button type="button" className="address-suggestion" key={`${item.label}-${index}`} onClick={() => { setAddress(item.label); setAddressQuery(item.label); setSuburb(item.suburb || suburb); setCity(item.city || city); setJobLatitude(Number.isFinite(item.latitude) ? item.latitude : null); setJobLongitude(Number.isFinite(item.longitude) ? item.longitude : null); setAddressSelected(true); setAddressSuggestions([]); }}><MapPin size={16}/><span>{item.label}</span></button>)}</div>}
-          {addressSelected && <p className="privacy-note">Address selected: {address}</p>}
+          {addressSuggestions.length > 0 && <div className="address-suggestions" role="listbox" aria-label="Address suggestions">{addressSuggestions.map((item, index) => <button type="button" className="address-suggestion" key={`${item.label}-${index}`} onClick={() => { setAddressWithoutNumber(item.addressWithoutNumber); setHouseNumber(item.houseNumber); setAddressQuery(item.label); setSuburb(item.suburb || suburb); setCity(item.city || city); setJobLatitude(Number.isFinite(item.latitude) ? item.latitude : null); setJobLongitude(Number.isFinite(item.longitude) ? item.longitude : null); setAddressSelected(true); setAddressSuggestions([]); }}><MapPin size={16}/><span>{item.label}</span></button>)}</div>}
+          {addressSelected && <div>
+            <label className="field-label" htmlFor="house-number">House or building number (if applicable)</label>
+            <input id="house-number" value={houseNumber} maxLength={30} placeholder="e.g. 24A"
+              onChange={event => setHouseNumber(event.target.value)} />
+            <p className="privacy-note">Address to save: {address}</p>
+          </div>}
           {!addressSelected && addressQuery.trim().length >= 3 && !addressSearching && addressSuggestions.length === 0 && <p className="form-hint">No suggestions found. Try a nearby street or suburb name.</p>}
           <div className="selected-location-fields"><label className="field-label" htmlFor="suburb">Suburb or area (from selected address)</label><input id="suburb" value={suburb} readOnly/><label className="field-label" htmlFor="city">City or town (from selected address)</label><input id="city" value={city} readOnly/></div>
           {addressSelected && <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />}
