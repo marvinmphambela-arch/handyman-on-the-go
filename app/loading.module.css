@@ -38,3 +38,31 @@
     animation: none;
   }
 }
+
+.startupSplash {
+  display: none;
+}
+
+@media (display-mode: standalone) {
+  .startupSplash {
+    display: grid;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    pointer-events: none;
+    animation: dismissSplash 200ms ease-in 700ms forwards;
+  }
+}
+
+@keyframes dismissSplash {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (display-mode: standalone) and (prefers-reduced-motion: reduce) {
+  .startupSplash {
+    animation: dismissSplash 1ms step-end 700ms forwards;
+  }
+}
