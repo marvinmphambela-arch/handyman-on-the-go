@@ -377,6 +377,22 @@ select:disabled { opacity: .65; cursor: not-allowed; }
   gap: 8px;
 }
 
+.offer-decision-actions {
+  margin-top: 15px;
+}
+
+.offer-decision-actions .accept-offer-action {
+  margin-top: 0;
+}
+
+.customer-job-actions {
+  margin-top: 12px;
+}
+
+.customer-job-help {
+  margin-inline-start: auto;
+}
+
 .password-toggle {
   position: absolute;
   inset-inline-end: 4px;
@@ -848,4 +864,11 @@ select:disabled { opacity: .65; cursor: not-allowed; }
 
 @media (max-width: 520px) {
   .dashboard-nav-actions .btn { padding-inline: 10px; }
+}
+
+@media (max-width: 360px) {
+  .offer-decision-actions > div,
+  .offer-decision-actions .btn {
+    width: 100%;
+  }
 }
