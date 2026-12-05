@@ -14,21 +14,41 @@ const cancellationReasons = [
   "Other reason"
 ];
 
-export default function CancelBookingButton({ jobId, enRoute, inProgress = false }: { jobId: string; enRoute: boolean; inProgress?: boolean }) {
+export default function CancelBookingButton({ jobId, inProgress = false }: { jobId: string; inProgress?: boolean }) {
   const [step, setStep] = useState<"closed" | "reason" | "review" | "done">("closed");
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const router = useRouter();
+  const [fee, setFee] = useState<number | null>(null);
   const outcome = inProgress
-    ? "No automatic travel fee applies after work starts. Any compensation is reviewed separately."
-    : enRoute
-      ? "R250 travel compensation may be recorded because the handyman is on the way. Payment collection is handled separately."
-      : "No travel compensation applies before the handyman marks themselves as on the way.";
+    ? "No automatic travel compensation applies after work starts. Any compensation is reviewed separately."
+    : fee && fee > 0
+      ? `R${fee} in travel compensation will be recorded. Payment collection is handled separately.`
+      : "No travel compensation applies at the moment. It can apply five minutes after the handyman marks themselves as on the way.";
+
+  async function reviewCancellation() {
+    if (busy || !reason) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { data, error } = await createClient().rpc("preview_customer_booking_cancellation", { p_job_id: jobId });
+      if (error || typeof data !== "number") {
+        setMessage(error?.message || "We couldn’t check the travel compensation. Please try again.");
+        return;
+      }
+      setFee(data);
+      setStep("review");
+    } catch {
+      setMessage("We couldn’t check the travel compensation. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function cancelBooking() {
-    if (busy || step !== "review" || !reason) return;
+    if (busy || step !== "review" || !reason || fee === null) return;
     setBusy(true);
     setMessage("");
 
@@ -37,18 +57,23 @@ export default function CancelBookingButton({ jobId, enRoute, inProgress = false
       const supabase = createClient();
       const { data, error } = await supabase.rpc("cancel_customer_booking", {
         p_job_id: jobId,
-        p_reason: recordedReason
+        p_reason: recordedReason,
+        p_expected_fee: fee
       });
       if (error) {
+        if (error.code === "HG001") {
+          setFee(null);
+          setStep("reason");
+        }
         setMessage(error.message || "We couldn’t cancel this booking. Please try again.");
         return;
       }
 
-      const fee = Number(data ?? 0);
+      const recordedFee = Number(data ?? 0);
       setMessage(inProgress
         ? "Your booking has been cancelled. Any compensation will be reviewed separately."
-        : fee > 0
-          ? `Your booking has been cancelled. R${fee} travel compensation has been recorded for the handyman. Payment collection is handled separately.`
+        : recordedFee > 0
+          ? `Your booking has been cancelled. R${recordedFee} travel compensation has been recorded for the handyman. Payment collection is handled separately.`
           : "Your booking has been cancelled.");
       setStep("done");
       router.refresh();
@@ -75,13 +100,13 @@ export default function CancelBookingButton({ jobId, enRoute, inProgress = false
       <textarea id={`cancel-details-${jobId}`} className="form-input" rows={2} maxLength={800}
         value={details} onChange={event => setDetails(event.target.value)} />
       <div className="form-actions">
-        <button type="button" className="btn btn-outline-dark" onClick={() => {
+        <button type="button" className="btn btn-outline-dark" disabled={busy} onClick={() => {
           setReason("");
           setDetails("");
           setStep("closed");
         }}>Keep booking</button>
-        <button type="button" className="btn btn-outline-dark" disabled={!reason}
-          onClick={() => setStep("review")}>Review cancellation</button>
+        <button type="button" className="btn btn-outline-dark" disabled={!reason || busy}
+          onClick={reviewCancellation}>{busy ? "Checking…" : "Review cancellation"}</button>
       </div>
     </>}
 
