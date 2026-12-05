@@ -4,6 +4,21 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 
+// Lock-screen previews describe the event without exposing job titles,
+// addresses, offer amounts or customer-entered messages.
+const previews = new Map<string, { title: string; body: string }>([
+  ["new_matching_job", { title: "New job near you", body: "A job matching your services is open. View the request to make an offer." }],
+  ["handyman_offer_received", { title: "Handyman offer received", body: "You have an offer to review. Open the request for the price and arrival estimate." }],
+  ["offer_accepted", { title: "Your offer was accepted", body: "The customer confirmed your booking. Open the app for the job details." }],
+  ["offer_not_selected", { title: "Offer not selected", body: "The customer didn’t select your offer. Open the app to view the update." }],
+  ["handyman_en_route", { title: "Your handyman is on the way", body: "Open your booking to see the latest update." }],
+  ["handyman_arrival_requested", { title: "Your handyman reported arriving", body: "Confirm their arrival in the app when you’re together." }],
+  ["customer_confirmed_start", { title: "The customer confirmed your arrival", body: "The job is now in progress." }],
+  ["work_started", { title: "Work has started", body: "Your booking is now in progress." }],
+  ["job_completed", { title: "Job completed", body: "The customer confirmed the job is complete." }],
+  ["booking_cancelled", { title: "Booking cancelled", body: "This booking has been cancelled. Open the app for details." }],
+]);
+
 function digest(value: string) {
   return createHash("sha256").update(value).digest();
 }
@@ -42,7 +57,7 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
   const { data: notification, error } = await admin.from("notifications")
-    .select("id,recipient_id,recipient_role,read_at").eq("id", id).maybeSingle();
+    .select("id,recipient_id,recipient_role,read_at,notification_type").eq("id", id).maybeSingle();
   if (error) return new Response(null, { status: 503 });
   if (!notification || notification.read_at) return new Response(null, { status: 204 });
 
@@ -52,6 +67,7 @@ export async function POST(request: Request) {
 
   const payload = JSON.stringify({
     id,
+    ...previews.get(notification.notification_type),
     href: notification.recipient_role === "handyman" ? "/handyman" : "/account"
   });
 

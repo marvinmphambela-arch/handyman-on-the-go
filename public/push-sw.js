@@ -1,10 +1,25 @@
+self.addEventListener("install", (event) => {
+  event.waitUntil(self.skipWaiting());
+});
+
 self.addEventListener("push", (event) => {
-  const data = event.data?.json() ?? {};
-  event.waitUntil(self.registration.showNotification("Handyman on the Go", {
-    body: "You have a new update. Open the app to view it.",
-    tag: data.id,
+  let data;
+  try {
+    data = event.data?.json();
+  } catch {
+    // Older or malformed payloads still get a readable fallback alert.
+  }
+
+  const title = typeof data?.title === "string" && data.title.trim()
+    ? data.title : "Handyman on the Go";
+  const body = typeof data?.body === "string" && data.body.trim()
+    ? data.body : "You have a new update. Open the app to view it.";
+
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    tag: typeof data?.id === "string" ? data.id : undefined,
     icon: "/push-icon-192.png",
-    data: { href: data.href === "/handyman" ? "/handyman" : "/account" }
+    data: { href: data?.href === "/handyman" ? "/handyman" : "/account" }
   }));
 });
 
