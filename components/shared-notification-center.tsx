@@ -45,6 +45,31 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
   const [expanded, setExpanded] = useState(true);
   const supabase = useMemo(() => createClient(), []);
 
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+
+    let checking = false;
+    const refreshPushWorker = async () => {
+      if (checking || document.hidden) return;
+      checking = true;
+      try {
+        const registration = await navigator.serviceWorker.getRegistration("/");
+        if (registration?.active &&
+          new URL(registration.active.scriptURL).pathname === "/push-sw.js") {
+          await registration.update();
+        }
+      } catch {
+        // An offline app can retry its existing registration on return.
+      } finally {
+        checking = false;
+      }
+    };
+
+    void refreshPushWorker();
+    document.addEventListener("visibilitychange", refreshPushWorker);
+    return () => document.removeEventListener("visibilitychange", refreshPushWorker);
+  }, []);
+
   const loadNotifications = useCallback(async () => {
     const { data, error: queryError } = await supabase
       .from("notifications")

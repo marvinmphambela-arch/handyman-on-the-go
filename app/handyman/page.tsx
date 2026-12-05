@@ -34,7 +34,6 @@ type ActiveBooking = {
   id: string;
   title: string;
   description: string;
-  street_address: string | null;
   suburb: string | null;
   city: string;
   urgency: string;
@@ -115,7 +114,7 @@ export default async function HandymanDashboard() {
       .eq("handyman_id", user.id)
       .eq("status", "rejected"),
     supabase.from("jobs")
-      .select("id, title, description, street_address, suburb, city, urgency, status, payment_method, handyman_en_route_at, handyman_arrived_at, created_at")
+      .select("id, title, description, suburb, city, urgency, status, payment_method, handyman_en_route_at, handyman_arrived_at, created_at")
       .in("status", ["confirmed", "in_progress"])
       .order("created_at", { ascending: false }),
     supabase.from("handyman_notifications")
@@ -160,6 +159,12 @@ export default async function HandymanDashboard() {
     job.photoUrls = photoUrlsByJob.get(job.id) ?? [];
   }
   const bookings = (bookingsResult.data ?? []) as ActiveBooking[];
+  const { data: bookingAddresses, error: bookingAddressError } = bookings.length
+    ? await supabase.rpc("get_private_job_addresses", { p_job_ids: bookings.map(booking => booking.id) })
+    : { data: [], error: null };
+  const addressByJob = new Map<string, string | null>(
+    ((bookingAddresses ?? []) as { job_id: string; street_address: string | null }[]).map(row => [row.job_id, row.street_address])
+  );
   const notifications = (notificationsResult.data ?? []) as HandymanNotification[];
   const accessWalletBalance = walletResult.data?.balance_zar ?? 0;
   const walletTransactions = (walletTransactionsResult.data ?? []) as WalletTransaction[];
@@ -224,7 +229,7 @@ export default async function HandymanDashboard() {
           <div className="eyebrow"><StatusBadge status={booking.status} /> · <span className="capitalize">{booking.urgency}</span></div>
           <h2>{booking.title}</h2><div className={`payment-method-badge ${booking.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{booking.payment_method === "platform" ? "💳" : "🏦"}</span><span>{booking.payment_method === "platform" ? "Platform Payment" : booking.payment_method === "direct_eft" ? "Direct EFT" : "Payment method not recorded"}</span></div><p>{booking.description}</p>
           <div className="review-summary">
-            <div className="review-row"><small>EXACT JOB ADDRESS</small><b>{booking.street_address || "The customer has not supplied a street address."}</b></div>
+            <div className="review-row"><small>EXACT JOB ADDRESS</small><b>{bookingAddressError ? "Couldn’t load the job address." : addressByJob.get(booking.id) || "The customer has not supplied a street address."}</b></div>
             <div className="review-row"><small>AREA</small><b>{booking.suburb ? booking.suburb + ", " : ""}{booking.city}</b></div>
           </div>
           <p className="privacy-note">This address is visible only because your offer was accepted for this booking. Keep it private.</p>
