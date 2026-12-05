@@ -45,7 +45,7 @@ export default function ResetPasswordPage() {
         <label className="field-label" htmlFor="new-password">New password</label>
         <div style={{position:"relative"}}>
           <input id="new-password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} style={{width:"100%",paddingRight:"4.5rem"}} />
-          <button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword ? "Hide password" : "Show password"} style={{position:"absolute",right:"0.75rem",top:"50%",transform:"translateY(-50%)",border:0,background:"transparent",cursor:"pointer",padding:"0.35rem",color:"inherit"}}>{showPassword ? "Hide" : "Show"}</button>
+          <button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword ? "Hide password" : "Show password"} className="password-toggle">{showPassword ? "Hide" : "Show"}</button>
         </div>
         <label className="field-label" htmlFor="confirm-password">Confirm new password</label>
         <input id="confirm-password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} />

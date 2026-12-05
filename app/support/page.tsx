@@ -1,0 +1,137 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import CaseForm from "./case-form";
+
+const statuses = { open: "Open", awaiting_customer: "Awaiting your reply", resolved: "Resolved" };
+const categories = { booking: "Booking", payment: "Payment", payout: "Payout", account: "Account", other: "Other" };
+const pageSize = 25;
+
+function uuid(value: string | string[] | undefined) {
+  return typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value) ? value : undefined;
+}
+
+function reference(id: string) {
+  return `HGO-${id.replaceAll("-", "").slice(0, 12).toUpperCase()}`;
+}
+
+function timeLabel(time: string) {
+  return new Date(time).toLocaleString("en-ZA", {
+    timeZone: "Africa/Johannesburg", dateStyle: "medium", timeStyle: "short"
+  });
+}
+
+export default async function SupportPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const email = process.env.HGO_SUPPORT_EMAIL?.trim();
+  const supportEmail = email && /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(email) ? email : null;
+
+  if (!user) return <main className="request-page">
+    <div className="container request-shell"><section className="request-card">
+      <h1>HGO support</h1>
+      <p>Sign in to report an issue or follow up on a support case.</p>
+      <div className="button-row"><Link href="/login" className="btn btn-orange">Sign in</Link><Link href="/forgot-password" className="btn btn-outline-dark">Reset password</Link></div>
+      {supportEmail && <p>Can’t sign in? Email <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.</p>}
+    </section></div>
+  </main>;
+
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  const admin = profile?.role === "admin";
+  const home = admin ? "/admin" : profile?.role === "handyman" ? "/handyman" : "/account";
+  const caseId = uuid(params.case);
+  const jobId = uuid(params.job);
+  const payoutId = jobId ? undefined : uuid(params.payout);
+  const status = admin && params.status !== "all"
+    ? (params.status === "resolved" || params.status === "awaiting_customer" ? params.status : "open")
+    : "all";
+  const requestedPage = Number(params.page ?? 1);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 4000 ? requestedPage : 1;
+  const offset = (page - 1) * pageSize;
+  const queueUrl = (targetStatus: string, targetPage = 1) =>
+    `/support?status=${targetStatus}&page=${targetPage}`;
+  const labelStatus = (value: keyof typeof statuses) =>
+    admin && value === "awaiting_customer" ? "Awaiting customer or handyman" : statuses[value];
+
+  const detail = caseId ? await supabase.from("support_cases")
+    .select("id, subject, category, status, job_id, payout_id, requester_id").eq("id", caseId).maybeSingle() : null;
+  if (caseId && !detail?.error && !detail?.data) notFound();
+  const selected = detail?.data;
+  const [{ data: messages, error: messageError }, { data: context }] = selected
+    ? await Promise.all([
+      supabase.from("support_messages").select("id, from_support, body, created_at").eq("case_id", selected.id)
+        .order("created_at", { ascending: true }).order("id", { ascending: true }),
+      supabase.rpc("get_support_case_context", { p_case_id: selected.id }).maybeSingle()
+    ])
+    : [{ data: null, error: null }, { data: null }];
+  const related = context as { job_title: string | null; payout_reference: string | null } | null;
+
+  let queue = supabase.from("support_cases").select("id, subject, category, status, updated_at");
+  if (!admin) queue = queue.eq("requester_id", user.id);
+  if (status !== "all") queue = queue.eq("status", status);
+  const { data: cases, error: queueError } = selected || caseId ? { data: null, error: null }
+    : await queue.order("updated_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + pageSize);
+
+  return <main className="request-page">
+    <header className="request-nav"><div className="container request-nav-inner">
+      <Link href={home} className="back-link">Back to dashboard</Link>
+      {selected && <Link href="/support" className="back-link">{admin ? "Support queue" : "My cases"}</Link>}
+    </div></header>
+    <div className="container request-shell">
+      <div className="request-heading"><h1>{admin ? "Support queue" : "HGO support"}</h1></div>
+      {detail?.error && <p className="form-error" role="alert">We couldn’t load this case. Try refreshing.</p>}
+      {selected && <section className="request-card">
+        <h2>{selected.subject}</h2>
+        <p>{reference(selected.id)} · {categories[selected.category as keyof typeof categories]} · {labelStatus(selected.status as keyof typeof statuses)}</p>
+        {admin && <p className="form-hint">Requester ID {selected.requester_id}</p>}
+        {selected.job_id && <p className="form-hint">
+          Booking {related?.job_title || selected.job_id}
+          {admin && <> · {selected.job_id} · <Link href="/admin#jobs-bookings">Open Jobs &amp; Bookings</Link></>}
+        </p>}
+        {selected.payout_id && <p className="form-hint">
+          Payout {related?.payout_reference || selected.payout_id}
+          {admin && <> · <Link href="/admin#payouts">Open Payouts</Link></>}
+        </p>}
+        {messageError && <p className="form-error" role="alert">We couldn’t load the conversation.</p>}
+        <div className="job-list">{messages?.map(message => <article className="review-summary" key={message.id}>
+          <strong>{message.from_support ? "HGO support" : admin ? "Requester" : "You"}</strong>
+          <p className="form-hint"><time dateTime={message.created_at}>{timeLabel(message.created_at)}</time></p>
+          <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
+        </article>)}</div>
+        {!messageError && <CaseForm key={selected.id} admin={admin} caseId={selected.id} />}
+      </section>}
+      {!caseId && <>
+        {!admin && !queueError && <section className="request-card">
+          <h2>Get help</h2>
+          {jobId && <p className="form-hint">This case will be linked to the booking you opened it from.</p>}
+          {payoutId && <p className="form-hint">This case will be linked to the selected payout.</p>}
+          <CaseForm admin={false} jobId={jobId} payoutId={payoutId} />
+        </section>}
+        <section className="request-card">
+          <h2>{admin ? "Cases" : "My cases"}</h2>
+          {admin && <nav className="button-row" aria-label="Filter support cases">
+            {(["open", "awaiting_customer", "resolved", "all"] as const).map(item =>
+              <Link key={item} href={queueUrl(item)} aria-current={status === item ? "page" : undefined}
+                className={status === item ? "btn btn-navy" : "btn btn-outline-dark"}>
+                {item === "all" ? "All" : labelStatus(item)}
+              </Link>)}
+          </nav>}
+          {queueError ? <p className="form-error" role="alert">We couldn’t load support cases.</p>
+            : cases?.length ? <div className="job-list">{cases.slice(0, pageSize).map(item =>
+              <Link className="review-summary" key={item.id} href={`/support?case=${item.id}`}>
+                <strong>{item.subject}</strong>
+                <p className="form-hint">{reference(item.id)} · {labelStatus(item.status as keyof typeof statuses)} · {timeLabel(item.updated_at)}</p>
+              </Link>
+            )}</div> : <p className="form-hint">No cases to show.</p>}
+          <div className="button-row">
+            {page > 1 && <Link className="btn btn-outline-dark" href={queueUrl(status, page - 1)}>Previous</Link>}
+            {(cases?.length ?? 0) > pageSize && <Link className="btn btn-outline-dark" href={queueUrl(status, page + 1)}>Next</Link>}
+          </div>
+        </section>
+      </>}
+    </div>
+  </main>;
+}

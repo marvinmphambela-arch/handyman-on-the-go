@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import PushNotificationSettings from "./push-notification-settings";
 import { createClient } from "@/lib/supabase/client";
 
 type NotificationRow = {
@@ -22,6 +23,8 @@ const styles: Record<string, { icon: string; tone: string }> = {
   offer_accepted: { icon: "🎉", tone: "success" },
   offer_not_selected: { icon: "↗", tone: "muted" },
   handyman_en_route: { icon: "🚗", tone: "travel" },
+  handyman_arrival_requested: { icon: "📍", tone: "travel" },
+  customer_confirmed_start: { icon: "✓", tone: "success" },
   work_started: { icon: "🛠️", tone: "work" },
   job_completed: { icon: "✓", tone: "success" },
   booking_cancelled: { icon: "⚠️", tone: "warning" },
@@ -41,6 +44,31 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(true);
   const supabase = useMemo(() => createClient(), []);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+
+    let checking = false;
+    const refreshPushWorker = async () => {
+      if (checking || document.hidden) return;
+      checking = true;
+      try {
+        const registration = await navigator.serviceWorker.getRegistration("/");
+        if (registration?.active &&
+          new URL(registration.active.scriptURL).pathname === "/push-sw.js") {
+          await registration.update();
+        }
+      } catch {
+        // An offline app can retry its existing registration on return.
+      } finally {
+        checking = false;
+      }
+    };
+
+    void refreshPushWorker();
+    document.addEventListener("visibilitychange", refreshPushWorker);
+    return () => document.removeEventListener("visibilitychange", refreshPushWorker);
+  }, []);
 
   const loadNotifications = useCallback(async () => {
     const { data, error: queryError } = await supabase
@@ -74,10 +102,9 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
         if (!active) return;
         void loadNotifications();
         if (
-          role === "customer" &&
           payload.eventType === "INSERT" &&
-          payload.new.recipient_role === "customer" &&
-          payload.new.notification_type === "handyman_offer_received"
+          payload.new.recipient_role === role &&
+          ["handyman_offer_received", "handyman_arrival_requested", "customer_confirmed_start"].includes(payload.new.notification_type)
         ) {
           router.refresh();
         }
@@ -144,6 +171,7 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
             <span>Recent updates</span>
             {unreadCount > 0 && <button type="button" onClick={markAllAsRead}>Mark all as read</button>}
           </div>
+          <PushNotificationSettings />
           {error && <p className="shared-notifications-error" role="alert">{error}</p>}
           {loading ? <p className="shared-notifications-empty">Loading your notifications…</p> :
             items.length === 0 ? <p className="shared-notifications-empty">Important offer and booking updates will appear here.</p> :
@@ -169,7 +197,25 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
                         <p>{item.message}</p>
                         <small>{timeLabel(item.created_at)}</small>
                         <div className="shared-notification-actions">
-                          <Link href={href} onClick={() => { if (!item.read_at) void markAsRead(item.id); }}>{isNewJob ? "View job opportunities" : "View booking"}</Link>
+                          <Link href={href} onClick={(event) => {
+                            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                            if (role === "customer" && item.job_id) {
+                              const card = document.getElementById(`job-${item.job_id}`);
+                              if (card) {
+                                event.preventDefault();
+                                const group = card.closest<HTMLDetailsElement>("details.customer-job-group");
+                                if (group) group.open = true;
+                                const details = card.querySelector<HTMLDetailsElement>("details.customer-job-details");
+                                if (details) details.open = true;
+                                if (window.location.hash !== new URL(href, window.location.href).hash) {
+                                  window.history.pushState(null, "", href);
+                                }
+                                card.focus({ preventScroll: true });
+                                card.scrollIntoView({ block: "start" });
+                              }
+                            }
+                            if (!item.read_at) void markAsRead(item.id);
+                          }}>{isNewJob ? "View job opportunities" : "View booking"}</Link>
                           {!item.read_at && <button type="button" onClick={() => void markAsRead(item.id)}>Mark as read</button>}
                         </div>
                       </div>

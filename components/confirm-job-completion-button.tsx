@@ -6,13 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 
 type PaymentMethod = "direct_eft" | "platform";
 
-type CompletionResult = {
-  already_completed?: boolean;
-};
-
 export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { jobId: string; paymentMethod: PaymentMethod }) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -31,10 +26,9 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
 
     setBusy(true);
     setError("");
-    setMessage("");
 
     const supabase = createClient();
-    const { data, error: rpcError } = await supabase.rpc("customer_confirm_job_completion", {
+    const { error: rpcError } = await supabase.rpc("customer_confirm_job_completion", {
       p_job_id: jobId,
       p_payment_method: method
     });
@@ -45,11 +39,7 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
       return;
     }
 
-    const result = (data ?? {}) as CompletionResult;
-    if (result.already_completed) {
-      setMessage("This job is already marked as completed.");
-    }
-    router.refresh();
+    router.replace(`/account/rating/${jobId}`);
   }
 
   async function handleAction() {
@@ -66,7 +56,6 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
 
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       const response = await fetch("/api/paystack/job-payment/initialize", {
         method: "POST",
@@ -122,7 +111,6 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
         </p>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
-      {message && <p className="success-note" role="status">{message}</p>}
       <button type="button" className="btn btn-orange" onClick={handleAction} disabled={busy || paymentNeedsReview}>
         {busy
           ? paymentMethod === "platform" && !paymentVerified ? "Connecting to Paystack..." : "Confirming..."

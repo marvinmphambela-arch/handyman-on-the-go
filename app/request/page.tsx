@@ -2,14 +2,69 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, MapPin, Paperclip, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, MapPin, Paperclip, Wrench } from "lucide-react";
+import { businessWorkspaceEnabled } from "@/lib/business-workspace";
 import { createClient } from "@/lib/supabase/client";
+import JobRequirements from "@/components/job-requirements";
+import LiveJobSearch from "./live-job-search";
+import FairPriceGuidance from "../fairprice-guidance";
 
 const categories = ["Plumbing", "Electrical", "Painting & Decorating", "Carpentry", "Building & Renovations", "Gardening & Outdoor", "Cleaning", "Appliance Repairs", "Roofing & Gutters", "Locks & Security", "Furniture Assembly", "General Home Repairs", "Other Home Services"];
+type BusinessSite = {
+  id: string;
+  label: string;
+  street_address: string;
+  suburb: string | null;
+  city: string;
+  latitude: number;
+  longitude: number;
+};
+
 const steps = ["The job", "Location", "Review"];
+const photoAccept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+
+async function prepareCameraPhoto(file: File): Promise<File> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Camera image could not be opened."));
+      image.src = url;
+    });
+
+    const scale = Math.min(1, 2048 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Camera image could not be prepared.");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!jpeg || jpeg.type !== "image/jpeg") throw new Error("Camera image could not be converted.");
+    return new File([jpeg], `Camera photo ${Date.now()}.jpg`, { type: "image/jpeg" });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 export default function NewRequestPage() {
   const [step, setStep] = useState(0);
+  const [siteType, setSiteType] = useState<"home" | "business">("home");
+  const [business, setBusiness] = useState<{ id: string; name: string } | null>(null);
+  const [businessSites, setBusinessSites] = useState<BusinessSite[]>([]);
+  const [useBusiness, setUseBusiness] = useState(false);
+  const [selectedSiteId, setSelectedSiteId] = useState("");
+  const [saveSiteAs, setSaveSiteAs] = useState("");
+  const businessId = businessWorkspaceEnabled && siteType === "business" && useBusiness ? business?.id : undefined;
+  const [crewSize, setCrewSize] = useState("1");
+  const [additionalSkills, setAdditionalSkills] = useState<string[]>([]);
+  const [privateSiteNotes, setPrivateSiteNotes] = useState("");
+  const serviceDetails = { site_type: siteType, crew_size: Number(crewSize), additional_skills: additionalSkills };
+  const validCrewSize = /^[1-9]\d*$/.test(crewSize) && Number(crewSize) <= 2147483647;
   const [service, setService] = useState("Plumbing");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -17,18 +72,57 @@ export default function NewRequestPage() {
   const [paymentMethod, setPaymentMethod] = useState<"platform" | "direct_eft">("platform");
   const [suburb, setSuburb] = useState("");
   const [city, setCity] = useState("Johannesburg");
-  const [address, setAddress] = useState("");
+  const [addressWithoutNumber, setAddressWithoutNumber] = useState("");
+  const [houseNumber, setHouseNumber] = useState("");
+  const address = [houseNumber.trim(), addressWithoutNumber].filter(Boolean).join(" ");
   const [addressQuery, setAddressQuery] = useState("");
-  const [addressSuggestions, setAddressSuggestions] = useState<Array<{ label: string; suburb: string; city: string; latitude: number; longitude: number }>>([]);
+  const [addressSuggestions, setAddressSuggestions] = useState<Array<{ label: string; addressWithoutNumber: string; houseNumber: string; suburb: string; city: string; latitude: number; longitude: number }>>([]);
   const [addressSearching, setAddressSearching] = useState(false);
   const [addressSelected, setAddressSelected] = useState(false);
   const [jobLatitude, setJobLatitude] = useState<number | null>(null);
   const [jobLongitude, setJobLongitude] = useState<number | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoUploadWarning, setPhotoUploadWarning] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [savedJobId, setSavedJobId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!businessWorkspaceEnabled) return;
+    let active = true;
+    async function loadBusiness() {
+      const fromWorkspace = new URLSearchParams(window.location.search).get("business") === "1";
+      if (fromWorkspace) setSiteType("business");
+      const supabase = createClient();
+      const { data } = await supabase.from("customer_businesses").select("id, name").maybeSingle();
+      if (!data || !active) return;
+      setBusiness(data);
+      if (fromWorkspace) setUseBusiness(true);
+      const { data: sites } = await supabase.from("customer_business_sites")
+        .select("id, label, street_address, suburb, city, latitude, longitude")
+        .eq("business_id", data.id).order("label");
+      if (active && sites) setBusinessSites(sites as BusinessSite[]);
+    }
+    void loadBusiness();
+    return () => { active = false; };
+  }, []);
+
+  function chooseBusinessSite(id: string) {
+    const site = businessSites.find(item => item.id === id);
+    setSelectedSiteId(id);
+    setAddressSearching(false);
+    setAddressSuggestions([]);
+    setHouseNumber("");
+    setAddressWithoutNumber(site?.street_address ?? "");
+    setAddressQuery(site?.street_address ?? "");
+    setSuburb(site?.suburb ?? "");
+    setCity(site?.city ?? "");
+    setJobLatitude(site?.latitude ?? null);
+    setJobLongitude(site?.longitude ?? null);
+    setAddressSelected(Boolean(site));
+    setSaveSiteAs("");
+  }
 
   useEffect(() => {
     if (addressQuery.trim().length < 3 || addressSelected) { setAddressSuggestions([]); return; }
@@ -42,13 +136,18 @@ export default function NewRequestPage() {
         const data = await response.json();
         const results = (data.features ?? []).map((feature: any) => {
           const p = feature.properties ?? {};
-          const suburbName = p.suburb || p.district || p.locality || p.name || "";
+          const suburbName = p.suburb || p.district || p.locality || (p.name !== p.housenumber ? p.name : "") || "";
           const cityName = p.city || p.county || p.state || "Gauteng";
-          const label = [p.name, p.street, p.housenumber, suburbName, cityName, "South Africa"].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
+          const number = typeof p.housenumber === "string" || typeof p.housenumber === "number"
+            ? String(p.housenumber).trim() : "";
+          const place = p.name && String(p.name).trim() !== number ? p.name : "";
+          const street = p.street || place;
+          const addressWithoutNumber = [...new Set([street, place, suburbName, cityName, "South Africa"].filter(Boolean))].join(", ");
+          const label = [number, addressWithoutNumber].filter(Boolean).join(" ");
           const coordinates = feature.geometry?.coordinates ?? [];
-          return { label, suburb: suburbName, city: cityName, longitude: Number(coordinates[0]), latitude: Number(coordinates[1]) };
+          return { label, addressWithoutNumber, houseNumber: number, suburb: suburbName, city: cityName, longitude: Number(coordinates[0]), latitude: Number(coordinates[1]) };
         }).filter((item: { label: string }) => item.label);
-        setAddressSuggestions(results);
+        if (!controller.signal.aborted) setAddressSuggestions(results);
       } catch (err) {
         if (!controller.signal.aborted) setAddressSuggestions([]);
       } finally {
@@ -59,25 +158,24 @@ export default function NewRequestPage() {
   }, [addressQuery, addressSelected]);
 
   const canContinue = useMemo(() => {
-    if (step === 0) return title.trim().length >= 5 && description.trim().length >= 20;
+    if (step === 0) return title.trim().length >= 5 && description.trim().length >= 20 && validCrewSize;
     if (step === 1) return suburb.trim().length > 1 && city.trim().length > 1 && address.trim().length > 4 && addressSelected;
     return true;
-  }, [step, title, description, suburb, city, address, addressSelected]);
+  }, [step, title, description, suburb, city, address, addressSelected, validCrewSize]);
 
   function next() {
     if (!canContinue) {
-      setError(step === 0 ? "Add a job title and a description of at least 20 characters." : "Please search for an address and select one of the suggestions.");
+      setError(step === 0 ? (validCrewSize ? "Add a job title and a description of at least 20 characters." : "Enter a whole crew size of at least one.") : "Please search for an address and select one of the suggestions.");
       return;
     }
     setError("");
     setStep((current) => Math.min(2, current + 1));
   }
 
-  function handlePhotos(files: FileList | null) {
-    if (!files) return;
-    const selected = Array.from(files);
+  function handlePhotos(selected: File[]) {
+    if (!selected.length) return;
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-    if (selected.length > 4) {
+    if (photos.length + selected.length > 4) {
       setError("Please choose no more than 4 photos.");
       return;
     }
@@ -92,7 +190,19 @@ export default function NewRequestPage() {
       return;
     }
     setError("");
-    setPhotos(selected);
+    setPhotos((current) => [...current, ...selected]);
+  }
+
+  async function handleCameraPhoto(file: File) {
+    setPreparingPhoto(true);
+    setError("");
+    try {
+      handlePhotos([await prepareCameraPhoto(file)]);
+    } catch {
+      setError("We couldn’t prepare that camera photo. Take it again or choose a JPG, PNG or WebP from your device.");
+    } finally {
+      setPreparingPhoto(false);
+    }
   }
 
   async function submitRequest() {
@@ -126,6 +236,12 @@ export default function NewRequestPage() {
         city: city.trim(),
         province: "Gauteng",
         street_address: address.trim(),
+        ...serviceDetails,
+        private_site_notes: privateSiteNotes.trim() || null,
+        ...(businessId ? {
+          customer_business_id: businessId,
+          save_business_site_as: saveSiteAs.trim() || null
+        } : {}),
         latitude: jobLatitude,
         longitude: jobLongitude,
         urgency,
@@ -167,7 +283,7 @@ export default function NewRequestPage() {
           setPhotoUploadWarning("Your job request was saved, but the photos could not be uploaded. You can still continue to your account; please contact support if you need the photos attached.");
         }
       }
-      setSaved(true);
+      setSavedJobId(job.id);
     } catch {
       setError("Something went wrong while saving your request. Please try again.");
     } finally {
@@ -178,30 +294,116 @@ export default function NewRequestPage() {
   return <main className="request-page">
     <header className="request-nav"><div className="container request-nav-inner"><Link className="brand" href="/"><span className="brand-mark"><Wrench size={21}/></span><span>handyman<span className="brand-accent">onthego</span></span></Link><Link href="/" className="back-link"><ArrowLeft size={15}/> Back to home</Link></div></header>
     <div className="container request-shell">
-      <div className="request-heading"><div className="eyebrow">CUSTOMER REQUEST</div><h1>Tell us what needs fixing.</h1><p>Share a few details so nearby professionals can understand the job and make you an offer.</p></div>
-      {!saved && <div className="progress-track">{steps.map((label, index) => <div className={index <= step ? "progress-step active" : "progress-step"} key={label}><span>{index < step ? <Check size={14}/> : index + 1}</span><small>{label}</small></div>)}</div>}
-      {saved ? <section className="request-card completion"><CheckCircle2 size={42}/><h2>Your request has been saved.</h2><p>Your job request is now securely stored in your account. Your request is saved with map coordinates for distance matching. Nearby-job matching is being connected and no handyman has been notified yet.</p>{photoUploadWarning && <div className="form-error" role="alert">{photoUploadWarning}</div>}<div className="review-summary"><b>{title}</b><span>{service} · {urgency}</span><span>{suburb}, {city}</span></div><Link href="/account" className="btn btn-dark">Go to my account</Link></section> :
+      {!savedJobId && <div className="request-heading"><div className="eyebrow">CUSTOMER REQUEST</div><h1>Tell us what needs fixing.</h1><p>Share a few details so nearby professionals can understand the job and make you an offer.</p></div>}
+      {!savedJobId && <div className="progress-track">{steps.map((label, index) => <div className={index <= step ? "progress-step active" : "progress-step"} key={label}><span>{index < step ? <Check size={14}/> : index + 1}</span><small>{label}</small></div>)}</div>}
+      {savedJobId ? <LiveJobSearch jobId={savedJobId} title={title} location={[suburb, city].filter(Boolean).join(", ")} photoWarning={photoUploadWarning} /> :
       <section className="request-card">
         {step === 0 && <div className="form-step"><div className="step-kicker">STEP 1 OF 3</div><h2>What kind of help do you need?</h2><p className="form-hint">Choose the closest service and describe the work.</p>
-          <label className="field-label" htmlFor="service">Service category</label><div className="category-pills">{categories.map((item) => <button type="button" key={item} onClick={() => setService(item)} className={service === item ? "category-pill selected" : "category-pill"}>{item}</button>)}</div>
+          <label className="field-label" htmlFor="site-type">Where is the work?</label>
+          <select id="site-type" className="choice-select" value={siteType}
+            onChange={event => {
+              setSiteType(event.target.value === "business" ? "business" : "home");
+              if (selectedSiteId) chooseBusinessSite("");
+            }}>
+            <option value="home">Home</option>
+            <option value="business">Business</option>
+          </select>
+          {siteType === "business" && business && <label className="field-label">
+            <input type="checkbox" checked={useBusiness} onChange={event => {
+              setUseBusiness(event.target.checked);
+              if (!event.target.checked && selectedSiteId) chooseBusinessSite("");
+            }} /> Book through {business.name}
+          </label>}
+          <label className="field-label" htmlFor="service">Main service</label><div className="category-pills">{categories.map((item) => <button type="button" key={item} onClick={() => { setService(item); setAdditionalSkills(current => current.filter(skill => skill !== item)); }} className={service === item ? "category-pill selected" : "category-pill"}>{item}</button>)}</div>
+          <label className="field-label" htmlFor="crew-size">How many handymen do you need?</label>
+          <input id="crew-size" type="number" min="1" step="1" value={crewSize}
+            onChange={event => setCrewSize(event.target.value)} />
+          <p className="form-hint">For a crew, the lead handyman can quote for the whole job.</p>
+          <details>
+            <summary>Additional skills needed (optional)</summary>
+            <div className="category-pills" role="group" aria-label="Additional skills">
+              {categories.filter(item => item !== service).map(item => <button key={item} type="button"
+                aria-pressed={additionalSkills.includes(item)}
+                className={additionalSkills.includes(item) ? "category-pill selected" : "category-pill"}
+                onClick={() => setAdditionalSkills(current => current.includes(item)
+                  ? current.filter(skill => skill !== item) : [...current, item])}>{item}</button>)}
+            </div>
+          </details>
           <label className="field-label" htmlFor="job-title">Give your job a short title</label><input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Leaking kitchen tap" maxLength={90}/>
           <label className="field-label" htmlFor="description">Describe what needs to be done</label><textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Tell the handyman what happened, what needs fixing and any useful details..." rows={5} maxLength={1200}/><div className="field-meta">{description.length}/1200 characters</div>
           <label className="field-label">How urgent is it?</label><div className="urgency-options">{[["standard","Standard","Schedule at a suitable time"],["urgent","Urgent","As soon as possible"],["emergency","Emergency","Needs immediate attention"]].map(([value,label,detail])=><button type="button" key={value} onClick={() => setUrgency(value)} className={urgency === value ? "urgency-option selected" : "urgency-option"}><b>{label}</b><small>{detail}</small></button>)}</div>
-          <label className="field-label" htmlFor="photos">Add photos (optional, up to 4)</label><label className="upload-box" htmlFor="photos"><Paperclip size={18}/><span>Choose photos from your device</span><small>JPG, PNG or WebP · Up to 4 photos · 10 MB maximum each</small></label><input className="visually-hidden" id="photos" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple onChange={(e) => handlePhotos(e.target.files)}/>{photos.length > 0 && <p className="file-list">{photos.map((file) => file.name).join(" · ")}</p>}
+          <p className="field-label" id="job-photos-label">Add photos (optional, up to 4)</p>
+          <div role="group" aria-labelledby="job-photos-label">
+            <label className="upload-box" htmlFor="photos">
+              <Paperclip size={18}/><span>Choose photos from your device</span>
+              <small>JPG, PNG or WebP · Up to 4 photos · 10 MB maximum each</small>
+            </label>
+            <input className="visually-hidden" id="photos" type="file" accept={photoAccept} multiple disabled={preparingPhoto} onChange={(event) => {
+              handlePhotos(Array.from(event.currentTarget.files ?? []));
+              event.currentTarget.value = "";
+            }}/>
+            <label className="upload-box" htmlFor="camera-photo">
+              <Camera size={18}/><span>Open camera</span>
+            </label>
+            <input className="visually-hidden" id="camera-photo" type="file" accept="image/*" capture="environment" disabled={preparingPhoto || photos.length >= 4} onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void handleCameraPhoto(file);
+            }}/>
+            {preparingPhoto && <p className="form-hint" role="status">Preparing camera photo…</p>}
+            {photos.length > 0 && <ul className="file-list">
+              {photos.map((file, index) => <li key={index}>
+                <span>{file.name}</span>{" "}
+                <button className="btn btn-secondary" type="button" disabled={preparingPhoto} aria-label={`Remove photo ${index + 1}: ${file.name}`} onClick={() => {
+                  setPhotos((current) => current.filter((_, photoIndex) => photoIndex !== index));
+                  setError("");
+                }}>Remove</button>
+              </li>)}
+            </ul>}
+          </div>
         </div>}
         {step === 1 && <div className="form-step"><div className="step-kicker">STEP 2 OF 3</div><h2>Where is the job?</h2><p className="form-hint">Enter the location where the work is needed.</p>
-          <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>For now, enter the job location manually.</small></span></div>
+          <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>Select a street or address, then check the house number.</small></span></div>
+          {businessId && businessSites.length > 0 && <div>
+            <label className="field-label" htmlFor="saved-business-site">Saved site</label>
+            <select id="saved-business-site" className="choice-select" value={selectedSiteId}
+              onChange={event => chooseBusinessSite(event.target.value)}>
+              <option value="">Search for a new address</option>
+              {businessSites.map(site => <option key={site.id} value={site.id}>{site.label}</option>)}
+            </select>
+          </div>}
           <label className="field-label" htmlFor="address-search">Search for the job address</label>
-          <input id="address-search" value={addressQuery} onChange={(e) => { setAddressQuery(e.target.value); setAddressSelected(false); setAddress(""); setJobLatitude(null); setJobLongitude(null); setAddressSuggestions([]); }} placeholder="Start typing a street, suburb or building..." autoComplete="off"/>
+          <input id="address-search" value={addressQuery} onChange={(e) => { setAddressQuery(e.target.value); setSelectedSiteId(""); setAddressSelected(false); setAddressWithoutNumber(""); setHouseNumber(""); setAddressSearching(false); setJobLatitude(null); setJobLongitude(null); setAddressSuggestions([]); }} placeholder="Start typing a street, suburb or building..." autoComplete="off"/>
           {addressSearching && <p className="form-hint">Searching addresses…</p>}
-          {addressSuggestions.length > 0 && <div className="address-suggestions" role="listbox" aria-label="Address suggestions">{addressSuggestions.map((item, index) => <button type="button" className="address-suggestion" key={`${item.label}-${index}`} onClick={() => { setAddress(item.label); setAddressQuery(item.label); setSuburb(item.suburb || suburb); setCity(item.city || city); setJobLatitude(Number.isFinite(item.latitude) ? item.latitude : null); setJobLongitude(Number.isFinite(item.longitude) ? item.longitude : null); setAddressSelected(true); setAddressSuggestions([]); }}><MapPin size={16}/><span>{item.label}</span></button>)}</div>}
-          {addressSelected && <p className="privacy-note">Address selected: {address}</p>}
+          {addressSuggestions.length > 0 && <div className="address-suggestions" role="listbox" aria-label="Address suggestions">{addressSuggestions.map((item, index) => <button type="button" className="address-suggestion" key={`${item.label}-${index}`} onClick={() => { setAddressWithoutNumber(item.addressWithoutNumber); setHouseNumber(item.houseNumber); setAddressQuery(item.label); setSuburb(item.suburb || suburb); setCity(item.city || city); setJobLatitude(Number.isFinite(item.latitude) ? item.latitude : null); setJobLongitude(Number.isFinite(item.longitude) ? item.longitude : null); setAddressSelected(true); setAddressSuggestions([]); }}><MapPin size={16}/><span>{item.label}</span></button>)}</div>}
+          {addressSelected && !selectedSiteId && <div>
+            <label className="field-label" htmlFor="house-number">House or building number (if applicable)</label>
+            <input id="house-number" value={houseNumber} maxLength={30} placeholder="e.g. 24A"
+              onChange={event => setHouseNumber(event.target.value)} />
+            <p className="privacy-note">Address to save: {address}</p>
+          </div>}
           {!addressSelected && addressQuery.trim().length >= 3 && !addressSearching && addressSuggestions.length === 0 && <p className="form-hint">No suggestions found. Try a nearby street or suburb name.</p>}
           <div className="selected-location-fields"><label className="field-label" htmlFor="suburb">Suburb or area (from selected address)</label><input id="suburb" value={suburb} readOnly/><label className="field-label" htmlFor="city">City or town (from selected address)</label><input id="city" value={city} readOnly/></div>
+          {addressSelected && <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />}
+          {businessId && addressSelected && !selectedSiteId && jobLatitude !== null && jobLongitude !== null && <div>
+            <label className="field-label" htmlFor="save-site-as">Save this site as (optional)</label>
+            <input id="save-site-as" maxLength={80} value={saveSiteAs} placeholder="e.g. Sandton branch"
+              onChange={event => setSaveSiteAs(event.target.value)} />
+            <p className="form-hint">Using an existing site name updates that saved address.</p>
+          </div>}
+          <label className="field-label" htmlFor="site-notes">Private access instructions (optional)</label>
+          <textarea id="site-notes" rows={2} maxLength={500} value={privateSiteNotes}
+            onChange={event => setPrivateSiteNotes(event.target.value)}
+            placeholder="e.g. Receiving entrance, after-hours access or on-site contact" />
+          <p className="form-hint">Only the selected handyman can see these instructions after you accept an offer.</p>
           <div className="privacy-note">Your exact address is private. The app saves map coordinates separately so it can calculate which handymen are within range.</div>
         </div>}
         {step === 2 && <div className="form-step"><div className="step-kicker">STEP 3 OF 3</div><h2>Review your request.</h2><p className="form-hint">Check the details before saving your request.</p>
+          <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />
           <div className="review-summary"><div className="review-row"><small>SERVICE</small><b>{service}</b></div><div className="review-row"><small>JOB</small><b>{title}</b><p>{description}</p></div><div className="review-row"><small>URGENCY</small><b className="capitalize">{urgency}</b></div><div className="review-row"><small>LOCATION</small><b>{suburb}, {city}</b><p>{address}</p></div><div className="review-row"><small>PHOTOS</small><b>{photos.length ? photos.map((file) => file.name).join(", ") : "No photos added"}</b></div></div>
+          <JobRequirements job={serviceDetails} />
+          {businessId && <p className="form-hint">Booking for <strong>{business?.name}</strong></p>}
+          {privateSiteNotes.trim() && <div className="review-row"><small>PRIVATE ACCESS INSTRUCTIONS</small><p>{privateSiteNotes.trim()}</p></div>}
           <div className="payment-choice">
             <h3>How would you like to pay?</h3>
             <p className="form-hint">Choose your payment method now. Handymen will see your choice before they make an offer.</p>
@@ -217,7 +419,7 @@ export default function NewRequestPage() {
           <div className="privacy-note">Your selected payment method will be saved with this request and shown to matching handymen before they make an offer. You can review offers before accepting one.</div>
         </div>}
         {error && <div className="form-error" role="alert">{error}{error.startsWith("Please sign in") && <> <Link href="/login">Sign in here</Link>.</>}</div>}
-        <div className="form-actions">{step > 0 && <button className="btn btn-outline-dark" type="button" disabled={saving} onClick={() => {setError("");setStep((current) => current - 1);}}>Back</button>}{step < 2 ? <button className="btn btn-orange" type="button" onClick={next}>Continue <ArrowRight size={16}/></button> : <button className="btn btn-orange" type="button" disabled={saving} onClick={submitRequest}>{saving ? "Saving..." : "Submit job request"} <Check size={16}/></button>}</div>
+        <div className="form-actions">{step > 0 && <button className="btn btn-outline-dark" type="button" disabled={saving} onClick={() => {setError("");setStep((current) => current - 1);}}>Back</button>}{step < 2 ? <button className="btn btn-orange" type="button" disabled={preparingPhoto} onClick={next}>Continue <ArrowRight size={16}/></button> : <button className="btn btn-orange" type="button" disabled={saving} onClick={submitRequest}>{saving ? "Saving..." : "Submit job request"} <Check size={16}/></button>}</div>
       </section>}
       <p className="request-footnote">Handyman on the Go · Your Home. Your Choice. Your Handyman.</p>
     </div>

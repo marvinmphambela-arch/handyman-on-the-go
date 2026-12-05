@@ -11,7 +11,7 @@ export default function MarkOnTheWayButton({ jobId, alreadyOnWay }: { jobId: str
 
   async function markOnTheWay() {
     if (busy || alreadyOnWay) return;
-    if (!window.confirm("Confirm that you are now travelling to the customer's address? If the customer cancels after this, R250 travel compensation will be recorded.")) return;
+    if (!window.confirm("Confirm that you are now travelling to the customer's address? Travel compensation may apply if the customer cancels five minutes or more after you mark yourself as on the way and before work starts.")) return;
     setBusy(true);
     setMessage("");
     const supabase = createClient();
@@ -21,7 +21,7 @@ export default function MarkOnTheWayButton({ jobId, alreadyOnWay }: { jobId: str
       setMessage(error.message || "We couldn't update your travel status.");
       return;
     }
-    setMessage("Your travel status is recorded. If the customer cancels now, R250 compensation will be recorded.");
+    setMessage("Your travel status is recorded. The customer has five minutes to cancel before travel compensation can apply.");
     router.refresh();
   }
 
