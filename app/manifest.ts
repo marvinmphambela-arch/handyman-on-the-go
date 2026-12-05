@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Handyman",
     start_url: "/account",
     display: "standalone",
-    background_color: "#ffffff",
+    background_color: "#10283d",
     theme_color: "#142c40",
     icons: [192, 512].map(size => ({
       src: `/push-icon-${size}.png`,
