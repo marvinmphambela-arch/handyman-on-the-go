@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { arrivalLabel } from "@/lib/arrival-label";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import RealtimeRefresh from "@/components/realtime-refresh";
@@ -40,13 +41,6 @@ type Job = {
   service_categories: { name: string } | { name: string }[] | null;
   job_offers: Offer[];
 };
-
-function arrivalLabel(minutes: number | null) {
-  if (!minutes) return "Arrival estimate not provided";
-  if (minutes < 60) return `${minutes} minutes`;
-  if (minutes % 60 === 0) return `${minutes / 60} hour${minutes === 60 ? "" : "s"}`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
 
 export default async function AccountPage() {
   const supabase = await createClient();

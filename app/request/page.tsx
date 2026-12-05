@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Camera, Check, CheckCircle2, MapPin, Paperclip, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, MapPin, Paperclip, Wrench } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import LiveJobSearch from "./live-job-search";
 import FairPriceGuidance from "../fairprice-guidance";
 
 const categories = ["Plumbing", "Electrical", "Painting & Decorating", "Carpentry", "Building & Renovations", "Gardening & Outdoor", "Cleaning", "Appliance Repairs", "Roofing & Gutters", "Locks & Security", "Furniture Assembly", "General Home Repairs", "Other Home Services"];
@@ -57,7 +58,7 @@ export default function NewRequestPage() {
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoUploadWarning, setPhotoUploadWarning] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [savedJobId, setSavedJobId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -209,7 +210,7 @@ export default function NewRequestPage() {
           setPhotoUploadWarning("Your job request was saved, but the photos could not be uploaded. You can still continue to your account; please contact support if you need the photos attached.");
         }
       }
-      setSaved(true);
+      setSavedJobId(job.id);
     } catch {
       setError("Something went wrong while saving your request. Please try again.");
     } finally {
@@ -220,9 +221,9 @@ export default function NewRequestPage() {
   return <main className="request-page">
     <header className="request-nav"><div className="container request-nav-inner"><Link className="brand" href="/"><span className="brand-mark"><Wrench size={21}/></span><span>handyman<span className="brand-accent">onthego</span></span></Link><Link href="/" className="back-link"><ArrowLeft size={15}/> Back to home</Link></div></header>
     <div className="container request-shell">
-      <div className="request-heading"><div className="eyebrow">CUSTOMER REQUEST</div><h1>Tell us what needs fixing.</h1><p>Share a few details so nearby professionals can understand the job and make you an offer.</p></div>
-      {!saved && <div className="progress-track">{steps.map((label, index) => <div className={index <= step ? "progress-step active" : "progress-step"} key={label}><span>{index < step ? <Check size={14}/> : index + 1}</span><small>{label}</small></div>)}</div>}
-      {saved ? <section className="request-card completion"><CheckCircle2 size={42}/><h2>Your request has been saved.</h2><p>Your job request is now securely stored in your account. Your request is saved with map coordinates for distance matching. Nearby-job matching is being connected and no handyman has been notified yet.</p>{photoUploadWarning && <div className="form-error" role="alert">{photoUploadWarning}</div>}<div className="review-summary"><b>{title}</b><span>{service} · {urgency}</span><span>{suburb}, {city}</span></div><Link href="/account" className="btn btn-dark">Go to my account</Link></section> :
+      {!savedJobId && <div className="request-heading"><div className="eyebrow">CUSTOMER REQUEST</div><h1>Tell us what needs fixing.</h1><p>Share a few details so nearby professionals can understand the job and make you an offer.</p></div>}
+      {!savedJobId && <div className="progress-track">{steps.map((label, index) => <div className={index <= step ? "progress-step active" : "progress-step"} key={label}><span>{index < step ? <Check size={14}/> : index + 1}</span><small>{label}</small></div>)}</div>}
+      {savedJobId ? <LiveJobSearch jobId={savedJobId} title={title} location={[suburb, city].filter(Boolean).join(", ")} photoWarning={photoUploadWarning} /> :
       <section className="request-card">
         {step === 0 && <div className="form-step"><div className="step-kicker">STEP 1 OF 3</div><h2>What kind of help do you need?</h2><p className="form-hint">Choose the closest service and describe the work.</p>
           <label className="field-label" htmlFor="service">Service category</label><div className="category-pills">{categories.map((item) => <button type="button" key={item} onClick={() => setService(item)} className={service === item ? "category-pill selected" : "category-pill"}>{item}</button>)}</div>
