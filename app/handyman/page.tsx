@@ -190,7 +190,7 @@ export default async function HandymanDashboard() {
       <Link className="brand" href="/"><span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
       <div className="dashboard-nav-actions">
         <Link href="/account" className="back-link">My account</Link>
-        <Link href="/support" className="btn btn-navy dashboard-help">Get help</Link>
+        <Link href="/support" className="btn btn-outline-dark">Get help</Link>
       </div>
     </div></header>
     <div className="container request-shell">
