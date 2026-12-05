@@ -186,9 +186,12 @@ export default async function HandymanDashboard() {
 
   return <main className="request-page">
     <RealtimeRefresh />
-    <header className="request-nav"><div className="container request-nav-inner">
+    <header className="request-nav"><div className="container request-nav-inner dashboard-nav">
       <Link className="brand" href="/"><span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
-      <div className="button-row"><Link href="/support" className="back-link">Get help</Link><Link href="/account" className="back-link">My account</Link></div>
+      <div className="dashboard-nav-actions">
+        <Link href="/account" className="back-link">My account</Link>
+        <Link href="/support" className="btn btn-navy dashboard-help">Get help</Link>
+      </div>
     </div></header>
     <div className="container request-shell">
       <HandymanDashboardTabs
@@ -235,7 +238,7 @@ export default async function HandymanDashboard() {
             <div className="review-row"><small>EXACT JOB ADDRESS</small><b>{bookingAddressError ? "Couldn’t load the job address." : addressByJob.get(booking.id)?.street_address || "The customer has not supplied a street address."}</b>{addressByJob.get(booking.id)?.private_site_notes && <p style={{ whiteSpace: "pre-wrap" }}>{addressByJob.get(booking.id)?.private_site_notes}</p>}</div>
             <div className="review-row"><small>AREA</small><b>{booking.suburb ? booking.suburb + ", " : ""}{booking.city}</b></div>
           </div>
-          <Link href={`/support?job=${booking.id}`} className="btn btn-outline-dark">Get help with this booking</Link>
+          <div className="context-help"><Link href={`/support?job=${booking.id}`} className="btn btn-navy">Get help with this booking</Link></div>
           <p className="privacy-note">This address is visible only because your offer was accepted for this booking. Keep it private.</p>
           {booking.status === "in_progress" ? <p className="success-note">Work is marked as in progress.</p> : booking.handyman_en_route_at ? <><p className="success-note">You marked yourself as on the way at {new Date(booking.handyman_en_route_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}.</p>{booking.handyman_arrived_at ? <p className="success-note">Waiting for the customer to confirm your arrival.</p> : <StartWorkButton jobId={booking.id} />}</> : <MarkEnRouteButton jobId={booking.id} />}
         </article>)}</div>}
@@ -335,7 +338,7 @@ export default async function HandymanDashboard() {
   {payouts.length === 0 ? <p className="privacy-note">No payout requests yet.</p> : payouts.map(item => <div className="earnings-compact-row" key={item.id}>
     <span>{item.payout_type === "instant" ? "Instant withdrawal" : "Weekly payout"}<small>{new Date(item.requested_at).toLocaleString("en-ZA", { dateStyle:"medium", timeStyle:"short" })}</small></span>
     <b>R{item.net_amount_zar.toLocaleString("en-ZA")}<small className="capitalize">{item.status.replaceAll("_", " ")}</small></b>
-    <details className="earnings-details earnings-breakdown"><summary>Details</summary><small>Gross R{item.gross_amount_zar.toLocaleString("en-ZA")} · Fee R{item.fee_amount_zar.toLocaleString("en-ZA")}</small><p><Link href={`/support?payout=${item.id}`}>Get help with this payout</Link></p></details>
+    <details className="earnings-details earnings-breakdown"><summary>Details</summary><small>Gross R{item.gross_amount_zar.toLocaleString("en-ZA")} · Fee R{item.fee_amount_zar.toLocaleString("en-ZA")}</small><div className="context-help"><Link href={`/support?payout=${item.id}`} className="btn btn-navy">Get help with this payout</Link></div></details>
   </div>)}
 </details>
 

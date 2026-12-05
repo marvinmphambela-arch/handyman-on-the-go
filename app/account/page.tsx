@@ -99,9 +99,13 @@ export default async function AccountPage() {
 
   return <main className="request-page">
     <RealtimeRefresh />
-    <header className="request-nav"><div className="container request-nav-inner">
+    <header className="request-nav"><div className="container request-nav-inner dashboard-nav">
       <Link className="brand" href="/"><span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
-      <div className="button-row"><Link href="/support" className="btn btn-outline-dark">Get help</Link><a href="#business-workspace" className="btn btn-outline-dark">Business workspace</a><Link href="/request" className="btn btn-orange">Post a job</Link></div>
+      <div className="dashboard-nav-actions">
+        <a href="#business-workspace" className="btn btn-outline-dark">Business workspace</a>
+        <Link href="/request" className="btn btn-orange">Post a job</Link>
+        <Link href="/support" className="btn btn-navy dashboard-help">Get help</Link>
+      </div>
     </div></header>
     <div className="container request-shell">
       <div className="request-heading"><div className="eyebrow">CUSTOMER DASHBOARD</div><h1>Welcome{profile?.full_name ? `, ${profile.full_name}` : ""}.</h1><p>Compare handyman offers and choose the one that works best for you.</p><p className="form-hint">Email verification: <strong>{emailVerified ? "Verified" : "Not verified"}</strong></p></div>
@@ -147,7 +151,7 @@ export default async function AccountPage() {
                         {offer.status === "accepted" && <p className="success-note">This offer is accepted. Your booking is confirmed.</p>}
                         {canChoose && (offer.status === "pending" || offer.status === "countered") && <div className="offer-decision-actions"><AcceptOfferButton offerId={offer.id} /><DeclineOfferButton offerId={offer.id} /></div>}
                       </CustomerOfferCard>)}</div>}
-                    <Link href={`/support?job=${job.id}`} className="btn btn-outline-dark">Get help with this booking</Link>
+                    <div className="context-help"><Link href={`/support?job=${job.id}`} className="btn btn-navy">Get help with this booking</Link></div>
                     {canChoose && <CancelOpenRequestButton jobId={job.id} />}
                     {job.status === "confirmed" && <><p className="success-note">Your booking is confirmed.</p><div className="review-summary"><div className="review-row"><small>YOUR JOB ADDRESS</small><b>{bookingAddressError ? "Couldn’t load the job address." : addressByJob.get(job.id)?.street_address || "No street address was supplied."}</b>{addressByJob.get(job.id)?.private_site_notes && <p style={{ whiteSpace: "pre-wrap" }}>{addressByJob.get(job.id)?.private_site_notes}</p>}</div></div><p className="privacy-note">You may cancel before work starts. If the handyman has marked themselves as on the way, a fixed R250 travel compensation will be recorded for them.</p>{job.handyman_en_route_at && <p className="success-note">The handyman marked themselves as on the way at {new Date(job.handyman_en_route_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}.</p>}{job.handyman_arrived_at && <><p className="success-note">Your handyman says they’ve arrived. Confirm once they’re with you and ready to start.</p><StartWorkButton jobId={job.id} customer /></>}<CancelBookingButton jobId={job.id} enRoute={Boolean(job.handyman_en_route_at)} /></>}
                     {job.status === "in_progress" && <><p className="success-note">This job is in progress. You can confirm completion after the work is finished and paid for.</p><ConfirmJobCompletionButton jobId={job.id} paymentMethod={job.payment_method ?? "platform"} /><CancelBookingButton jobId={job.id} enRoute={Boolean(job.handyman_en_route_at)} inProgress /></>}
