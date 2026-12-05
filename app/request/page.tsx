@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Camera, Check, MapPin, Paperclip, Wrench } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import JobRequirements from "@/components/job-requirements";
 import LiveJobSearch from "./live-job-search";
 import FairPriceGuidance from "../fairprice-guidance";
 
@@ -41,6 +42,12 @@ async function prepareCameraPhoto(file: File): Promise<File> {
 
 export default function NewRequestPage() {
   const [step, setStep] = useState(0);
+  const [siteType, setSiteType] = useState<"home" | "business">("home");
+  const [crewSize, setCrewSize] = useState("1");
+  const [additionalSkills, setAdditionalSkills] = useState<string[]>([]);
+  const [privateSiteNotes, setPrivateSiteNotes] = useState("");
+  const serviceDetails = { site_type: siteType, crew_size: Number(crewSize), additional_skills: additionalSkills };
+  const validCrewSize = /^[1-9]\d*$/.test(crewSize) && Number(crewSize) <= 2147483647;
   const [service, setService] = useState("Plumbing");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -98,14 +105,14 @@ export default function NewRequestPage() {
   }, [addressQuery, addressSelected]);
 
   const canContinue = useMemo(() => {
-    if (step === 0) return title.trim().length >= 5 && description.trim().length >= 20;
+    if (step === 0) return title.trim().length >= 5 && description.trim().length >= 20 && validCrewSize;
     if (step === 1) return suburb.trim().length > 1 && city.trim().length > 1 && address.trim().length > 4 && addressSelected;
     return true;
-  }, [step, title, description, suburb, city, address, addressSelected]);
+  }, [step, title, description, suburb, city, address, addressSelected, validCrewSize]);
 
   function next() {
     if (!canContinue) {
-      setError(step === 0 ? "Add a job title and a description of at least 20 characters." : "Please search for an address and select one of the suggestions.");
+      setError(step === 0 ? (validCrewSize ? "Add a job title and a description of at least 20 characters." : "Enter a whole crew size of at least one.") : "Please search for an address and select one of the suggestions.");
       return;
     }
     setError("");
@@ -176,6 +183,8 @@ export default function NewRequestPage() {
         city: city.trim(),
         province: "Gauteng",
         street_address: address.trim(),
+        ...serviceDetails,
+        private_site_notes: privateSiteNotes.trim() || null,
         latitude: jobLatitude,
         longitude: jobLongitude,
         urgency,
@@ -233,7 +242,27 @@ export default function NewRequestPage() {
       {savedJobId ? <LiveJobSearch jobId={savedJobId} title={title} location={[suburb, city].filter(Boolean).join(", ")} photoWarning={photoUploadWarning} /> :
       <section className="request-card">
         {step === 0 && <div className="form-step"><div className="step-kicker">STEP 1 OF 3</div><h2>What kind of help do you need?</h2><p className="form-hint">Choose the closest service and describe the work.</p>
-          <label className="field-label" htmlFor="service">Service category</label><div className="category-pills">{categories.map((item) => <button type="button" key={item} onClick={() => setService(item)} className={service === item ? "category-pill selected" : "category-pill"}>{item}</button>)}</div>
+          <label className="field-label" htmlFor="site-type">Where is the work?</label>
+          <select id="site-type" className="choice-select" value={siteType}
+            onChange={event => setSiteType(event.target.value === "business" ? "business" : "home")}>
+            <option value="home">Home</option>
+            <option value="business">Business</option>
+          </select>
+          <label className="field-label" htmlFor="service">Main service</label><div className="category-pills">{categories.map((item) => <button type="button" key={item} onClick={() => { setService(item); setAdditionalSkills(current => current.filter(skill => skill !== item)); }} className={service === item ? "category-pill selected" : "category-pill"}>{item}</button>)}</div>
+          <label className="field-label" htmlFor="crew-size">How many handymen do you need?</label>
+          <input id="crew-size" type="number" min="1" step="1" value={crewSize}
+            onChange={event => setCrewSize(event.target.value)} />
+          <p className="form-hint">For a crew, the lead handyman can quote for the whole job.</p>
+          <details>
+            <summary>Additional skills needed (optional)</summary>
+            <div className="category-pills" role="group" aria-label="Additional skills">
+              {categories.filter(item => item !== service).map(item => <button key={item} type="button"
+                aria-pressed={additionalSkills.includes(item)}
+                className={additionalSkills.includes(item) ? "category-pill selected" : "category-pill"}
+                onClick={() => setAdditionalSkills(current => current.includes(item)
+                  ? current.filter(skill => skill !== item) : [...current, item])}>{item}</button>)}
+            </div>
+          </details>
           <label className="field-label" htmlFor="job-title">Give your job a short title</label><input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Leaking kitchen tap" maxLength={90}/>
           <label className="field-label" htmlFor="description">Describe what needs to be done</label><textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Tell the handyman what happened, what needs fixing and any useful details..." rows={5} maxLength={1200}/><div className="field-meta">{description.length}/1200 characters</div>
           <label className="field-label">How urgent is it?</label><div className="urgency-options">{[["standard","Standard","Schedule at a suitable time"],["urgent","Urgent","As soon as possible"],["emergency","Emergency","Needs immediate attention"]].map(([value,label,detail])=><button type="button" key={value} onClick={() => setUrgency(value)} className={urgency === value ? "urgency-option selected" : "urgency-option"}><b>{label}</b><small>{detail}</small></button>)}</div>
@@ -282,11 +311,18 @@ export default function NewRequestPage() {
           {!addressSelected && addressQuery.trim().length >= 3 && !addressSearching && addressSuggestions.length === 0 && <p className="form-hint">No suggestions found. Try a nearby street or suburb name.</p>}
           <div className="selected-location-fields"><label className="field-label" htmlFor="suburb">Suburb or area (from selected address)</label><input id="suburb" value={suburb} readOnly/><label className="field-label" htmlFor="city">City or town (from selected address)</label><input id="city" value={city} readOnly/></div>
           {addressSelected && <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />}
+          <label className="field-label" htmlFor="site-notes">Private access instructions (optional)</label>
+          <textarea id="site-notes" rows={2} maxLength={500} value={privateSiteNotes}
+            onChange={event => setPrivateSiteNotes(event.target.value)}
+            placeholder="e.g. Receiving entrance, after-hours access or on-site contact" />
+          <p className="form-hint">Only the selected handyman can see these instructions after you accept an offer.</p>
           <div className="privacy-note">Your exact address is private. The app saves map coordinates separately so it can calculate which handymen are within range.</div>
         </div>}
         {step === 2 && <div className="form-step"><div className="step-kicker">STEP 3 OF 3</div><h2>Review your request.</h2><p className="form-hint">Check the details before saving your request.</p>
           <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />
           <div className="review-summary"><div className="review-row"><small>SERVICE</small><b>{service}</b></div><div className="review-row"><small>JOB</small><b>{title}</b><p>{description}</p></div><div className="review-row"><small>URGENCY</small><b className="capitalize">{urgency}</b></div><div className="review-row"><small>LOCATION</small><b>{suburb}, {city}</b><p>{address}</p></div><div className="review-row"><small>PHOTOS</small><b>{photos.length ? photos.map((file) => file.name).join(", ") : "No photos added"}</b></div></div>
+          <JobRequirements job={serviceDetails} />
+          {privateSiteNotes.trim() && <div className="review-row"><small>PRIVATE ACCESS INSTRUCTIONS</small><p>{privateSiteNotes.trim()}</p></div>}
           <div className="payment-choice">
             <h3>How would you like to pay?</h3>
             <p className="form-hint">Choose your payment method now. Handymen will see your choice before they make an offer.</p>

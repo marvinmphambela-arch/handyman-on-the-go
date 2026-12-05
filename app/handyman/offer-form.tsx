@@ -12,8 +12,8 @@ type Offer = {
   status: string;
 };
 
-export default function HandymanOfferForm({ jobId, service, city, suburb, urgency, province }: {
-  jobId: string; service: string; city: string; suburb: string | null; urgency: string; province: string | null;
+export default function HandymanOfferForm({ jobId, service, city, suburb, urgency, province, crewSize }: {
+  jobId: string; service: string; city: string; suburb: string | null; urgency: string; province: string | null; crewSize: number;
 }) {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [amount, setAmount] = useState("");
@@ -101,6 +101,7 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     <FairPriceGuidance service={service} city={city} suburb={suburb} urgency={urgency} province={province} />
     <label className="field-label" htmlFor={`offer-price-${jobId}`}>Your price (R)</label>
     <input id={`offer-price-${jobId}`} type="number" min="1" step="1" required value={amount} onChange={e => setAmount(e.target.value)} placeholder="e.g. 650" />
+    {crewSize > 1 && <p className="form-hint">Quote for the whole job and say how many people you’ll bring and which skills your crew can cover.</p>}
     <label className="field-label" htmlFor={`offer-message-${jobId}`}>What does your quote include? (optional)</label>
     <textarea id={`offer-message-${jobId}`} rows={3} maxLength={500} value={message} onChange={e => setMessage(e.target.value)} placeholder="Describe the work included and clarify whether materials or call-out charges are included." />
     <label className="field-label" htmlFor={`offer-arrival-${jobId}`}>Estimated arrival</label>

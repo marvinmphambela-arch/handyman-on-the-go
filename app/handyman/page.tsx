@@ -1,3 +1,4 @@
+import JobRequirements, { type JobRequirements as Requirements } from "@/components/job-requirements";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -16,7 +17,7 @@ import InstantWithdrawal from "./instant-withdrawal";
 import SharedNotificationCenter from "@/components/shared-notification-center";
 import JobPhotoGallery from "@/components/job-photo-gallery";
 
-type DashboardJob = {
+type DashboardJob = Requirements & {
   id: string;
   title: string;
   description: string;
@@ -30,7 +31,7 @@ type DashboardJob = {
   photoUrls?: string[];
 };
 
-type ActiveBooking = {
+type ActiveBooking = Requirements & {
   id: string;
   title: string;
   description: string;
@@ -106,7 +107,7 @@ export default async function HandymanDashboard() {
 
   const [opportunitiesResult, rejectedOffersResult, bookingsResult, notificationsResult, walletResult, walletTransactionsResult, earningsResult, payoutsResult, carryforwardsResult, earningsSummaryResult] = await Promise.all([
     supabase.from("jobs")
-      .select("id, title, description, suburb, city, province, urgency, payment_method, created_at, service_categories(name)")
+      .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, province, urgency, payment_method, created_at, service_categories(name)")
       .eq("status", "open")
       .order("created_at", { ascending: false }),
     supabase.from("job_offers")
@@ -114,7 +115,7 @@ export default async function HandymanDashboard() {
       .eq("handyman_id", user.id)
       .eq("status", "rejected"),
     supabase.from("jobs")
-      .select("id, title, description, suburb, city, urgency, status, payment_method, handyman_en_route_at, handyman_arrived_at, created_at")
+      .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, urgency, status, payment_method, handyman_en_route_at, handyman_arrived_at, created_at")
       .in("status", ["confirmed", "in_progress"])
       .order("created_at", { ascending: false }),
     supabase.from("handyman_notifications")
@@ -132,7 +133,7 @@ export default async function HandymanDashboard() {
   const rejectedJobIds = [...new Set((rejectedOffersResult.data ?? []).map(offer => offer.job_id))];
   const rejectedJobsResult = rejectedJobIds.length > 0
     ? await supabase.from("jobs")
-        .select("id, title, description, suburb, city, province, urgency, created_at, service_categories(name)")
+        .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, province, urgency, created_at, service_categories(name)")
         .in("id", rejectedJobIds)
         .order("created_at", { ascending: false })
     : { data: [] as DashboardJob[] };
@@ -160,10 +161,10 @@ export default async function HandymanDashboard() {
   }
   const bookings = (bookingsResult.data ?? []) as ActiveBooking[];
   const { data: bookingAddresses, error: bookingAddressError } = bookings.length
-    ? await supabase.rpc("get_private_job_addresses", { p_job_ids: bookings.map(booking => booking.id) })
+    ? await supabase.rpc("get_private_job_details", { p_job_ids: bookings.map(booking => booking.id) })
     : { data: [], error: null };
-  const addressByJob = new Map<string, string | null>(
-    ((bookingAddresses ?? []) as { job_id: string; street_address: string | null }[]).map(row => [row.job_id, row.street_address])
+  const addressByJob = new Map(
+    ((bookingAddresses ?? []) as { job_id: string; street_address: string | null; private_site_notes: string | null }[]).map(row => [row.job_id, row] as const)
   );
   const notifications = (notificationsResult.data ?? []) as HandymanNotification[];
   const accessWalletBalance = walletResult.data?.balance_zar ?? 0;
@@ -214,11 +215,12 @@ export default async function HandymanDashboard() {
         return <article className="request-card" key={job.id}>
           <div className="eyebrow">{category ?? "Home service"} · <span className="capitalize">{job.urgency}</span></div>
           <h3>{job.title}</h3>
+          <JobRequirements job={job} />
           <div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🏦"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : "Direct EFT"}</span></div><p>{job.description}</p>
           {job.photoUrls && job.photoUrls.length > 0 && <JobPhotoGallery photos={job.photoUrls} />}
           <p className="form-hint">{job.suburb ? job.suburb + ", " : ""}{job.city}</p>
           <p className="privacy-note">Customer contact details and exact street address are hidden to protect privacy.</p>
-          <HandymanOfferForm jobId={job.id} service={category ?? ""} city={job.city} suburb={job.suburb} urgency={job.urgency} province={job.province} />
+          <HandymanOfferForm jobId={job.id} service={category ?? ""} city={job.city} suburb={job.suburb} urgency={job.urgency} province={job.province} crewSize={job.crew_size} />
         </article>;
       })}</div>}
         </>}
@@ -228,8 +230,9 @@ export default async function HandymanDashboard() {
         <div className="job-list">{bookings.map(booking => <article className="request-card" id={`booking-${booking.id}`} key={booking.id}>
           <div className="eyebrow"><StatusBadge status={booking.status} /> · <span className="capitalize">{booking.urgency}</span></div>
           <h2>{booking.title}</h2><div className={`payment-method-badge ${booking.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{booking.payment_method === "platform" ? "💳" : "🏦"}</span><span>{booking.payment_method === "platform" ? "Platform Payment" : booking.payment_method === "direct_eft" ? "Direct EFT" : "Payment method not recorded"}</span></div><p>{booking.description}</p>
+          <JobRequirements job={booking} />
           <div className="review-summary">
-            <div className="review-row"><small>EXACT JOB ADDRESS</small><b>{bookingAddressError ? "Couldn’t load the job address." : addressByJob.get(booking.id) || "The customer has not supplied a street address."}</b></div>
+            <div className="review-row"><small>EXACT JOB ADDRESS</small><b>{bookingAddressError ? "Couldn’t load the job address." : addressByJob.get(booking.id)?.street_address || "The customer has not supplied a street address."}</b>{addressByJob.get(booking.id)?.private_site_notes && <p style={{ whiteSpace: "pre-wrap" }}>{addressByJob.get(booking.id)?.private_site_notes}</p>}</div>
             <div className="review-row"><small>AREA</small><b>{booking.suburb ? booking.suburb + ", " : ""}{booking.city}</b></div>
           </div>
           <p className="privacy-note">This address is visible only because your offer was accepted for this booking. Keep it private.</p>
