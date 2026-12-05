@@ -81,7 +81,7 @@ export default function BusinessWorkspace({ business, jobs }: {
             if (group) group.open = true;
             if (details) details.open = true;
           }}>{job.title}</a> · {job.status.replaceAll("_", " ")}
-          {job.status === "completed" && <> · <Link href={`/account/receipt/${job.id}`}>Receipt</Link></>}
+          {job.status === "completed" && <> · <Link href={`/account/receipt/${job.id}`}>View service receipt</Link></>}
         </li>)}</ul>}
     </> : <>
       <p>Register your business to save job sites and keep business bookings and receipts together.</p>
