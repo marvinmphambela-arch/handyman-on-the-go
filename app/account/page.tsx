@@ -3,6 +3,7 @@ import JobRequirements, { type JobRequirements as Requirements } from "@/compone
 import Link from "next/link";
 import CustomerOfferCard, { type CustomerOfferProfile } from "@/components/customer-offer-card";
 import { redirect } from "next/navigation";
+import { businessWorkspaceEnabled } from "@/lib/business-workspace";
 import { createClient } from "@/lib/supabase/server";
 import RealtimeRefresh from "@/components/realtime-refresh";
 import CancelOpenRequestButton from "@/components/cancel-open-request-button";
@@ -77,8 +78,9 @@ export default async function AccountPage() {
   }
 
   const jobs = (data ?? []) as Job[];
-  const { data: business, error: businessError } = await supabase.from("customer_businesses")
-    .select("id, name, billing_email, billing_address").eq("owner_id", user.id).maybeSingle();
+  const { data: business, error: businessError } = businessWorkspaceEnabled
+    ? await supabase.from("customer_businesses").select("id, name, billing_email, billing_address").eq("owner_id", user.id).maybeSingle()
+    : { data: null, error: null };
   const jobsWithOffers = jobs.filter(job => job.job_offers?.length).map(job => job.id);
   const confirmedJobIds = jobs.filter(job => job.status === "confirmed").map(job => job.id);
   const [{ data: offerProfiles }, { data: bookingAddresses, error: bookingAddressError }] = await Promise.all([
@@ -102,7 +104,7 @@ export default async function AccountPage() {
     <header className="request-nav"><div className="container request-nav-inner dashboard-nav">
       <Link className="brand" href="/"><span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
       <div className="dashboard-nav-actions">
-        <a href="#business-workspace" className="btn btn-outline-dark">Business workspace</a>
+        {businessWorkspaceEnabled && <a href="#business-workspace" className="btn btn-outline-dark">Business workspace</a>}
         <Link href="/request" className="btn btn-orange">Post a job</Link>
         <Link href="/support" className="btn btn-navy dashboard-help">Get help</Link>
       </div>
@@ -167,9 +169,9 @@ export default async function AccountPage() {
           </details>;
         })}</div>;
       })()}
-      {businessError ? <p className="form-hint">The business workspace couldn’t be loaded.</p>
+      {businessWorkspaceEnabled && (businessError ? <p className="form-hint">The business workspace couldn’t be loaded.</p>
         : <BusinessWorkspace business={business as CustomerBusiness | null}
-            jobs={business ? jobs.filter(job => job.customer_business_id === business.id) : []} />}
+            jobs={business ? jobs.filter(job => job.customer_business_id === business.id) : []} />)}
       <CustomerProfileForm fullName={profile?.full_name ?? ""} phone={profile?.phone ?? ""} email={user.email ?? ""} />
     </div>
   </main>;

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Camera, Check, MapPin, Paperclip, Wrench } from "lucide-react";
+import { businessWorkspaceEnabled } from "@/lib/business-workspace";
 import { createClient } from "@/lib/supabase/client";
 import JobRequirements from "@/components/job-requirements";
 import LiveJobSearch from "./live-job-search";
@@ -58,7 +59,7 @@ export default function NewRequestPage() {
   const [useBusiness, setUseBusiness] = useState(false);
   const [selectedSiteId, setSelectedSiteId] = useState("");
   const [saveSiteAs, setSaveSiteAs] = useState("");
-  const businessId = siteType === "business" && useBusiness ? business?.id : undefined;
+  const businessId = businessWorkspaceEnabled && siteType === "business" && useBusiness ? business?.id : undefined;
   const [crewSize, setCrewSize] = useState("1");
   const [additionalSkills, setAdditionalSkills] = useState<string[]>([]);
   const [privateSiteNotes, setPrivateSiteNotes] = useState("");
@@ -88,6 +89,7 @@ export default function NewRequestPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!businessWorkspaceEnabled) return;
     let active = true;
     async function loadBusiness() {
       const fromWorkspace = new URLSearchParams(window.location.search).get("business") === "1";
