@@ -150,6 +150,7 @@ export default async function AdminDashboard() {
       <aside style={{ background: "#fff", border: "1px solid #dce6f2", borderRadius: 16, padding: 16, boxShadow: "0 8px 24px rgba(8,45,89,.06)", position: "sticky", top: 18 }}>
         <div style={{ fontSize: 10, letterSpacing: "1.5px", fontWeight: 800, color: "#71839a", padding: "4px 10px 12px" }}>ADMIN MENU</div>
         <AdminSectionNav items={navItems} />
+        <Link href="/support" className="btn btn-outline-dark">Support queue</Link>
         <div style={{ borderTop: "1px solid #e6edf5", marginTop: 16, padding: "16px 10px 4px" }}>
           <div style={{ color: "#0b3768", fontWeight: 750, fontSize: 13 }}>Admin access</div>
           <div style={{ color: "#71839a", fontSize: 12, marginTop: 3 }}>Authorised personnel only</div>
