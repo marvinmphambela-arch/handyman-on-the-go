@@ -80,7 +80,7 @@ export default function CancelBookingButton({ jobId, enRoute, inProgress = false
           setDetails("");
           setStep("closed");
         }}>Keep booking</button>
-        <button type="button" className="btn btn-orange" disabled={!reason}
+        <button type="button" className="btn btn-outline-dark" disabled={!reason}
           onClick={() => setStep("review")}>Review cancellation</button>
       </div>
     </>}

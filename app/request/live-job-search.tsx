@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import CustomerSearchMap from "./customer-search-map";
+import JobRadarVisual from "@/components/job-radar-visual";
 import CancelOpenRequestButton from "@/components/cancel-open-request-button";
 import AcceptOfferButton from "@/components/accept-offer-button";
 import { createClient } from "@/lib/supabase/client";
@@ -19,13 +19,11 @@ type SearchState = {
   } & CustomerOfferProfile)[];
 };
 
-export default function LiveJobSearch({ jobId, title, location, photoWarning, latitude, longitude }: {
+export default function LiveJobSearch({ jobId, title, location, photoWarning }: {
   jobId: string;
   title: string;
   location: string;
   photoWarning: string;
-  latitude: number | null;
-  longitude: number | null;
 }) {
   const [search, setSearch] = useState<SearchState | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -79,16 +77,18 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning, la
     : search.matched_at_posting ? "Waiting for offers" : "No nearby matches yet";
 
   return <section className="request-card" aria-labelledby="live-search-heading">
-    <div role="status">
-      <h2 id="live-search-heading">{heading}</h2>
-      {!isClosed && !unavailable && offers.length === 0 && search && <p>
-        {search.matched_at_posting
-          ? "Nearby handymen who matched your request were notified. Their offers will appear here."
-          : "Your request stays open for eligible handymen in your area. Any offers will appear here."}
-      </p>}
-      {unavailable && <p>Live updates are temporarily unavailable. We’ll keep trying while this page is open.</p>}
+    <div className={`job-radar-card ${offers.length && !isClosed ? "has-opportunities" : ""} ${isClosed || unavailable ? "is-paused" : ""}`}>
+      <div className="job-radar-copy" role="status">
+        <h2 id="live-search-heading">{heading}</h2>
+        {!isClosed && !unavailable && offers.length === 0 && search && <p>
+          {search.matched_at_posting
+            ? "Nearby handymen who matched your request were notified. Their offers will appear here."
+            : "Your request stays open for eligible handymen in your area. Any offers will appear here."}
+        </p>}
+        {unavailable && <p>Live updates are temporarily unavailable. We’ll keep trying while this page is open.</p>}
+      </div>
+      <JobRadarVisual />
     </div>
-    <CustomerSearchMap latitude={latitude} longitude={longitude} searching={!isClosed && !unavailable && offers.length === 0} />
     <p><strong>{title}</strong> · {location}</p>
     {photoWarning && <p className="form-error" role="alert">{photoWarning}</p>}
     {!isClosed && offers.length > 0 && <div className="job-list">

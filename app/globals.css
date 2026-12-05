@@ -295,6 +295,7 @@ select:disabled { opacity: .65; cursor: not-allowed; }
 .radar-dot{position:absolute;width:9px;height:9px;border-radius:50%;background:#ffad68;box-shadow:0 0 0 5px #f5822025;animation:radar-pulse 1.8s ease-in-out infinite}
 .radar-dot-one{top:44px;right:47px}.radar-dot-two{bottom:49px;left:39px;animation-delay:.5s}.radar-dot-three{top:104px;right:14px;animation-delay:1s}
 .job-radar-card.has-opportunities .radar-sweep,.job-radar-card.has-opportunities .radar-dot{animation-play-state:paused}
+.job-radar-card.is-paused .radar-sweep{animation-play-state:paused}
 .job-radar-card.has-opportunities .radar-dot{background:#79d6a2;box-shadow:0 0 0 5px #79d6a225}
 .job-radar-card.has-opportunities .radar-center{background:#79d6a2}
 .job-radar-action{margin-top:18px}
@@ -344,6 +345,15 @@ select:disabled { opacity: .65; cursor: not-allowed; }
 .btn-outline-dark:hover:not(:disabled) {
   background: #f7f8f7;
   border-color: #9aabb6;
+}
+.btn-navy {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+.btn-navy:hover:not(:disabled) {
+  background: #234962;
+  border-color: #234962;
 }
 .btn-danger {
   background: #b13d38;
