@@ -77,7 +77,7 @@ export default async function AccountPage() {
   const jobs = (data ?? []) as Job[];
   const jobsWithOffers = jobs.filter(job => job.job_offers?.length).map(job => job.id);
   const { data: offerProfiles } = jobsWithOffers.length
-    ? await supabase.rpc("get_customer_offer_profiles", { p_job_ids: jobsWithOffers })
+    ? await supabase.rpc("get_customer_offer_details", { p_job_ids: jobsWithOffers })
     : { data: [] };
   const profilesByOffer = new Map(
     ((offerProfiles ?? []) as (CustomerOfferProfile & { offer_id: string })[])

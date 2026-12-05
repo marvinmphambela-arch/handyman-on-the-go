@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import ProfilePhotoSettings from "./profile-photo-settings";
 import HandymanProfileForm from "./profile-form";
 import HandymanOfferForm from "./offer-form";
 import MarkEnRouteButton from "@/components/mark-en-route-button";
@@ -337,6 +338,7 @@ export default async function HandymanDashboard() {
         </>}
         profile={<>
 <div className="section-heading" id="my-profile"><div><div className="eyebrow">YOUR PROFILE</div><h2>Professional details</h2></div></div>
+      <ProfilePhotoSettings handymanId={user.id} />
       <HandymanProfileForm profile={profile} />
         </>}
       />
