@@ -20,11 +20,12 @@ export default async function ServiceReceiptPage({ params }: { params: Promise<{
   const accepted = offers.find(offer => offer.status === "accepted");
   if (!accepted) notFound();
 
-  const [{ data: customer }, { data: handyman }, { data: earning }, { data: payments }] = await Promise.all([
+  const [{ data: customer }, { data: handyman }, { data: earning }, { data: payments }, { data: businessReceipt }] = await Promise.all([
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
     supabase.from("profiles").select("full_name").eq("id", accepted.handyman_id).maybeSingle(),
     supabase.from("handyman_earnings").select("labour_amount_zar, payment_method, completed_at").eq("job_id", job.id).maybeSingle(),
-    supabase.from("customer_job_payments").select("status, paid_at").eq("job_id", job.id).eq("status", "paid").order("paid_at", { ascending: false }).limit(1)
+    supabase.from("customer_job_payments").select("status, paid_at").eq("job_id", job.id).eq("status", "paid").order("paid_at", { ascending: false }).limit(1),
+    supabase.from("customer_business_receipt_details").select("business_name, billing_email, billing_address").eq("job_id", job.id).maybeSingle()
   ]);
   if (!earning) notFound();
 
@@ -43,7 +44,9 @@ export default async function ServiceReceiptPage({ params }: { params: Promise<{
     <div className="container request-shell"><article className="request-card service-receipt">
       <div className="receipt-heading"><div><div className="eyebrow">HANDYMAN ON THE GO</div><h1>Service receipt</h1><p>Receipt {receiptNumber}</p></div><span className="receipt-mark">HGO</span></div>
       <div className="receipt-payment"><small>PAYMENT RECORD</small><strong>{paymentLabel}</strong></div>
-      <div className="receipt-grid"><div><small>CUSTOMER</small><strong>{customer?.full_name || "Customer"}</strong></div><div><small>SERVICE PROVIDER</small><strong>{handyman?.full_name || "Handyman"}</strong></div><div><small>SERVICE DATE</small><strong>{new Date(serviceDate).toLocaleDateString("en-ZA", { dateStyle: "long" })}</strong></div><div><small>RECEIPT ISSUED</small><strong>{new Date().toLocaleDateString("en-ZA", { dateStyle: "long" })}</strong></div></div>
+      <div className="receipt-grid"><div><small>CUSTOMER</small><strong>{businessReceipt?.business_name || customer?.full_name || "Customer"}</strong>
+        {businessReceipt && <span>{businessReceipt.billing_email}</span>}
+        {businessReceipt?.billing_address && <span style={{ whiteSpace: "pre-wrap" }}>{businessReceipt.billing_address}</span>}</div><div><small>SERVICE PROVIDER</small><strong>{handyman?.full_name || "Handyman"}</strong></div><div><small>SERVICE DATE</small><strong>{new Date(serviceDate).toLocaleDateString("en-ZA", { dateStyle: "long" })}</strong></div><div><small>RECEIPT ISSUED</small><strong>{new Date().toLocaleDateString("en-ZA", { dateStyle: "long" })}</strong></div></div>
       <hr />
       <div className="receipt-service"><small>SERVICE</small><h2>{job.title}</h2><p>{category || "Home service"} · {[job.suburb, job.city].filter(Boolean).join(", ")}</p><p>{job.description}</p></div>
       <div className="receipt-total"><span>Service amount</span><strong>{money(earning.labour_amount_zar)}</strong></div>

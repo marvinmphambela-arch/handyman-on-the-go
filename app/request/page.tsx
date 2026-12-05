@@ -9,6 +9,16 @@ import LiveJobSearch from "./live-job-search";
 import FairPriceGuidance from "../fairprice-guidance";
 
 const categories = ["Plumbing", "Electrical", "Painting & Decorating", "Carpentry", "Building & Renovations", "Gardening & Outdoor", "Cleaning", "Appliance Repairs", "Roofing & Gutters", "Locks & Security", "Furniture Assembly", "General Home Repairs", "Other Home Services"];
+type BusinessSite = {
+  id: string;
+  label: string;
+  street_address: string;
+  suburb: string | null;
+  city: string;
+  latitude: number;
+  longitude: number;
+};
+
 const steps = ["The job", "Location", "Review"];
 const photoAccept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
 
@@ -43,6 +53,12 @@ async function prepareCameraPhoto(file: File): Promise<File> {
 export default function NewRequestPage() {
   const [step, setStep] = useState(0);
   const [siteType, setSiteType] = useState<"home" | "business">("home");
+  const [business, setBusiness] = useState<{ id: string; name: string } | null>(null);
+  const [businessSites, setBusinessSites] = useState<BusinessSite[]>([]);
+  const [useBusiness, setUseBusiness] = useState(false);
+  const [selectedSiteId, setSelectedSiteId] = useState("");
+  const [saveSiteAs, setSaveSiteAs] = useState("");
+  const businessId = siteType === "business" && useBusiness ? business?.id : undefined;
   const [crewSize, setCrewSize] = useState("1");
   const [additionalSkills, setAdditionalSkills] = useState<string[]>([]);
   const [privateSiteNotes, setPrivateSiteNotes] = useState("");
@@ -70,6 +86,41 @@ export default function NewRequestPage() {
   const [savedJobId, setSavedJobId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function loadBusiness() {
+      const fromWorkspace = new URLSearchParams(window.location.search).get("business") === "1";
+      if (fromWorkspace) setSiteType("business");
+      const supabase = createClient();
+      const { data } = await supabase.from("customer_businesses").select("id, name").maybeSingle();
+      if (!data || !active) return;
+      setBusiness(data);
+      if (fromWorkspace) setUseBusiness(true);
+      const { data: sites } = await supabase.from("customer_business_sites")
+        .select("id, label, street_address, suburb, city, latitude, longitude")
+        .eq("business_id", data.id).order("label");
+      if (active && sites) setBusinessSites(sites as BusinessSite[]);
+    }
+    void loadBusiness();
+    return () => { active = false; };
+  }, []);
+
+  function chooseBusinessSite(id: string) {
+    const site = businessSites.find(item => item.id === id);
+    setSelectedSiteId(id);
+    setAddressSearching(false);
+    setAddressSuggestions([]);
+    setHouseNumber("");
+    setAddressWithoutNumber(site?.street_address ?? "");
+    setAddressQuery(site?.street_address ?? "");
+    setSuburb(site?.suburb ?? "");
+    setCity(site?.city ?? "");
+    setJobLatitude(site?.latitude ?? null);
+    setJobLongitude(site?.longitude ?? null);
+    setAddressSelected(Boolean(site));
+    setSaveSiteAs("");
+  }
 
   useEffect(() => {
     if (addressQuery.trim().length < 3 || addressSelected) { setAddressSuggestions([]); return; }
@@ -185,6 +236,10 @@ export default function NewRequestPage() {
         street_address: address.trim(),
         ...serviceDetails,
         private_site_notes: privateSiteNotes.trim() || null,
+        ...(businessId ? {
+          customer_business_id: businessId,
+          save_business_site_as: saveSiteAs.trim() || null
+        } : {}),
         latitude: jobLatitude,
         longitude: jobLongitude,
         urgency,
@@ -244,10 +299,19 @@ export default function NewRequestPage() {
         {step === 0 && <div className="form-step"><div className="step-kicker">STEP 1 OF 3</div><h2>What kind of help do you need?</h2><p className="form-hint">Choose the closest service and describe the work.</p>
           <label className="field-label" htmlFor="site-type">Where is the work?</label>
           <select id="site-type" className="choice-select" value={siteType}
-            onChange={event => setSiteType(event.target.value === "business" ? "business" : "home")}>
+            onChange={event => {
+              setSiteType(event.target.value === "business" ? "business" : "home");
+              if (selectedSiteId) chooseBusinessSite("");
+            }}>
             <option value="home">Home</option>
             <option value="business">Business</option>
           </select>
+          {siteType === "business" && business && <label className="field-label">
+            <input type="checkbox" checked={useBusiness} onChange={event => {
+              setUseBusiness(event.target.checked);
+              if (!event.target.checked && selectedSiteId) chooseBusinessSite("");
+            }} /> Book through {business.name}
+          </label>}
           <label className="field-label" htmlFor="service">Main service</label><div className="category-pills">{categories.map((item) => <button type="button" key={item} onClick={() => { setService(item); setAdditionalSkills(current => current.filter(skill => skill !== item)); }} className={service === item ? "category-pill selected" : "category-pill"}>{item}</button>)}</div>
           <label className="field-label" htmlFor="crew-size">How many handymen do you need?</label>
           <input id="crew-size" type="number" min="1" step="1" value={crewSize}
@@ -298,11 +362,19 @@ export default function NewRequestPage() {
         </div>}
         {step === 1 && <div className="form-step"><div className="step-kicker">STEP 2 OF 3</div><h2>Where is the job?</h2><p className="form-hint">Enter the location where the work is needed.</p>
           <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>Select a street or address, then check the house number.</small></span></div>
+          {businessId && businessSites.length > 0 && <div>
+            <label className="field-label" htmlFor="saved-business-site">Saved site</label>
+            <select id="saved-business-site" className="choice-select" value={selectedSiteId}
+              onChange={event => chooseBusinessSite(event.target.value)}>
+              <option value="">Search for a new address</option>
+              {businessSites.map(site => <option key={site.id} value={site.id}>{site.label}</option>)}
+            </select>
+          </div>}
           <label className="field-label" htmlFor="address-search">Search for the job address</label>
-          <input id="address-search" value={addressQuery} onChange={(e) => { setAddressQuery(e.target.value); setAddressSelected(false); setAddressWithoutNumber(""); setHouseNumber(""); setAddressSearching(false); setJobLatitude(null); setJobLongitude(null); setAddressSuggestions([]); }} placeholder="Start typing a street, suburb or building..." autoComplete="off"/>
+          <input id="address-search" value={addressQuery} onChange={(e) => { setAddressQuery(e.target.value); setSelectedSiteId(""); setAddressSelected(false); setAddressWithoutNumber(""); setHouseNumber(""); setAddressSearching(false); setJobLatitude(null); setJobLongitude(null); setAddressSuggestions([]); }} placeholder="Start typing a street, suburb or building..." autoComplete="off"/>
           {addressSearching && <p className="form-hint">Searching addresses…</p>}
           {addressSuggestions.length > 0 && <div className="address-suggestions" role="listbox" aria-label="Address suggestions">{addressSuggestions.map((item, index) => <button type="button" className="address-suggestion" key={`${item.label}-${index}`} onClick={() => { setAddressWithoutNumber(item.addressWithoutNumber); setHouseNumber(item.houseNumber); setAddressQuery(item.label); setSuburb(item.suburb || suburb); setCity(item.city || city); setJobLatitude(Number.isFinite(item.latitude) ? item.latitude : null); setJobLongitude(Number.isFinite(item.longitude) ? item.longitude : null); setAddressSelected(true); setAddressSuggestions([]); }}><MapPin size={16}/><span>{item.label}</span></button>)}</div>}
-          {addressSelected && <div>
+          {addressSelected && !selectedSiteId && <div>
             <label className="field-label" htmlFor="house-number">House or building number (if applicable)</label>
             <input id="house-number" value={houseNumber} maxLength={30} placeholder="e.g. 24A"
               onChange={event => setHouseNumber(event.target.value)} />
@@ -311,6 +383,12 @@ export default function NewRequestPage() {
           {!addressSelected && addressQuery.trim().length >= 3 && !addressSearching && addressSuggestions.length === 0 && <p className="form-hint">No suggestions found. Try a nearby street or suburb name.</p>}
           <div className="selected-location-fields"><label className="field-label" htmlFor="suburb">Suburb or area (from selected address)</label><input id="suburb" value={suburb} readOnly/><label className="field-label" htmlFor="city">City or town (from selected address)</label><input id="city" value={city} readOnly/></div>
           {addressSelected && <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />}
+          {businessId && addressSelected && !selectedSiteId && jobLatitude !== null && jobLongitude !== null && <div>
+            <label className="field-label" htmlFor="save-site-as">Save this site as (optional)</label>
+            <input id="save-site-as" maxLength={80} value={saveSiteAs} placeholder="e.g. Sandton branch"
+              onChange={event => setSaveSiteAs(event.target.value)} />
+            <p className="form-hint">Using an existing site name updates that saved address.</p>
+          </div>}
           <label className="field-label" htmlFor="site-notes">Private access instructions (optional)</label>
           <textarea id="site-notes" rows={2} maxLength={500} value={privateSiteNotes}
             onChange={event => setPrivateSiteNotes(event.target.value)}
@@ -322,6 +400,7 @@ export default function NewRequestPage() {
           <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />
           <div className="review-summary"><div className="review-row"><small>SERVICE</small><b>{service}</b></div><div className="review-row"><small>JOB</small><b>{title}</b><p>{description}</p></div><div className="review-row"><small>URGENCY</small><b className="capitalize">{urgency}</b></div><div className="review-row"><small>LOCATION</small><b>{suburb}, {city}</b><p>{address}</p></div><div className="review-row"><small>PHOTOS</small><b>{photos.length ? photos.map((file) => file.name).join(", ") : "No photos added"}</b></div></div>
           <JobRequirements job={serviceDetails} />
+          {businessId && <p className="form-hint">Booking for <strong>{business?.name}</strong></p>}
           {privateSiteNotes.trim() && <div className="review-row"><small>PRIVATE ACCESS INSTRUCTIONS</small><p>{privateSiteNotes.trim()}</p></div>}
           <div className="payment-choice">
             <h3>How would you like to pay?</h3>

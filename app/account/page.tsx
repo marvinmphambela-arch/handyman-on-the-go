@@ -1,3 +1,4 @@
+import BusinessWorkspace, { type CustomerBusiness } from "./business-workspace";
 import JobRequirements, { type JobRequirements as Requirements } from "@/components/job-requirements";
 import Link from "next/link";
 import CustomerOfferCard, { type CustomerOfferProfile } from "@/components/customer-offer-card";
@@ -25,6 +26,7 @@ type Offer = {
 };
 
 type Job = Requirements & {
+  customer_business_id: string | null;
   id: string;
   title: string;
   description: string;
@@ -60,7 +62,7 @@ export default async function AccountPage() {
 
   const { data, error } = await supabase
     .from("jobs")
-    .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, urgency, status, payment_method, handyman_en_route_at, handyman_arrived_at, cancellation_reason, cancellation_compensation_zar, replacement_handyman_decision, created_at, service_categories(name), job_offers(id, amount_zar, message, estimated_arrival_minutes, status, created_at)")
+    .select("id, title, description, customer_business_id, site_type, crew_size, additional_skills, suburb, city, urgency, status, payment_method, handyman_en_route_at, handyman_arrived_at, cancellation_reason, cancellation_compensation_zar, replacement_handyman_decision, created_at, service_categories(name), job_offers(id, amount_zar, message, estimated_arrival_minutes, status, created_at)")
     .eq("customer_id", user.id)
     .order("created_at", { ascending: false });
 
@@ -75,6 +77,8 @@ export default async function AccountPage() {
   }
 
   const jobs = (data ?? []) as Job[];
+  const { data: business, error: businessError } = await supabase.from("customer_businesses")
+    .select("id, name, billing_email, billing_address").eq("owner_id", user.id).maybeSingle();
   const jobsWithOffers = jobs.filter(job => job.job_offers?.length).map(job => job.id);
   const confirmedJobIds = jobs.filter(job => job.status === "confirmed").map(job => job.id);
   const [{ data: offerProfiles }, { data: bookingAddresses, error: bookingAddressError }] = await Promise.all([
@@ -97,7 +101,7 @@ export default async function AccountPage() {
     <RealtimeRefresh />
     <header className="request-nav"><div className="container request-nav-inner">
       <Link className="brand" href="/"><span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
-      <Link href="/request" className="btn btn-orange">Post a job</Link>
+      <div className="button-row"><a href="#business-workspace" className="btn btn-outline-dark">Business workspace</a><Link href="/request" className="btn btn-orange">Post a job</Link></div>
     </div></header>
     <div className="container request-shell">
       <div className="request-heading"><div className="eyebrow">CUSTOMER DASHBOARD</div><h1>Welcome{profile?.full_name ? `, ${profile.full_name}` : ""}.</h1><p>Compare handyman offers and choose the one that works best for you.</p><p className="form-hint">Email verification: <strong>{emailVerified ? "Verified" : "Not verified"}</strong></p></div>
@@ -156,6 +160,9 @@ export default async function AccountPage() {
           </details>;
         })}</div>;
       })()}
+      {businessError ? <p className="form-hint">The business workspace couldn’t be loaded.</p>
+        : <BusinessWorkspace business={business as CustomerBusiness | null}
+            jobs={business ? jobs.filter(job => job.customer_business_id === business.id) : []} />}
       <CustomerProfileForm fullName={profile?.full_name ?? ""} phone={profile?.phone ?? ""} email={user.email ?? ""} />
     </div>
   </main>;
