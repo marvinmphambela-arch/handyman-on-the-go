@@ -101,8 +101,8 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     <FairPriceGuidance service={service} city={city} suburb={suburb} urgency={urgency} province={province} />
     <label className="field-label" htmlFor={`offer-price-${jobId}`}>Your price (R)</label>
     <input id={`offer-price-${jobId}`} type="number" min="1" step="1" required value={amount} onChange={e => setAmount(e.target.value)} placeholder="e.g. 650" />
-    <label className="field-label" htmlFor={`offer-message-${jobId}`}>Message to the customer (optional)</label>
-    <textarea id={`offer-message-${jobId}`} rows={3} maxLength={500} value={message} onChange={e => setMessage(e.target.value)} placeholder="Briefly explain what your price includes." />
+    <label className="field-label" htmlFor={`offer-message-${jobId}`}>What does your quote include? (optional)</label>
+    <textarea id={`offer-message-${jobId}`} rows={3} maxLength={500} value={message} onChange={e => setMessage(e.target.value)} placeholder="Describe the work included and clarify whether materials or call-out charges are included." />
     <label className="field-label" htmlFor={`offer-arrival-${jobId}`}>Estimated arrival</label>
     <select className="choice-select" id={`offer-arrival-${jobId}`} required value={arrival} onChange={e => setArrival(e.target.value)}>
       <option value="15">15 minutes</option>

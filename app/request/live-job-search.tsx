@@ -6,17 +6,17 @@ import CustomerSearchMap from "./customer-search-map";
 import CancelOpenRequestButton from "@/components/cancel-open-request-button";
 import AcceptOfferButton from "@/components/accept-offer-button";
 import { createClient } from "@/lib/supabase/client";
-import { arrivalLabel } from "@/lib/arrival-label";
+import CustomerOfferCard, { type CustomerOfferProfile } from "@/components/customer-offer-card";
 
 type SearchState = {
   job_status: string;
   matched_at_posting: boolean;
-  offers: {
+  offers: ({
     id: string;
     amount_zar: number;
     estimated_arrival_minutes: number | null;
     message: string | null;
-  }[];
+  } & CustomerOfferProfile)[];
 };
 
 export default function LiveJobSearch({ jobId, title, location, photoWarning, latitude, longitude }: {
@@ -92,12 +92,9 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning, la
     <p><strong>{title}</strong> · {location}</p>
     {photoWarning && <p className="form-error" role="alert">{photoWarning}</p>}
     {!isClosed && offers.length > 0 && <div className="job-list">
-      {offers.map(offer => <article className="review-summary" key={offer.id}>
-        <div className="review-row"><small>OFFER PRICE</small><b>R{offer.amount_zar.toLocaleString("en-ZA")}</b></div>
-        <div className="review-row"><small>ESTIMATED ARRIVAL</small><b>{arrivalLabel(offer.estimated_arrival_minutes)}</b></div>
-        {offer.message && <p>{offer.message}</p>}
+      {offers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={offer}>
         <AcceptOfferButton offerId={offer.id} disabled={unavailable} />
-      </article>)}
+      </CustomerOfferCard>)}
     </div>}
     {cancelled && <p>No cancellation fee applies.</p>}
     {!isClosed && <p className="form-hint">You can leave this screen and check the request in your account.</p>}

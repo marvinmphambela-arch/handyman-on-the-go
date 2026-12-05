@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { arrivalLabel } from "@/lib/arrival-label";
+import CustomerOfferCard, { type CustomerOfferProfile } from "@/components/customer-offer-card";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import RealtimeRefresh from "@/components/realtime-refresh";
@@ -75,6 +75,14 @@ export default async function AccountPage() {
   }
 
   const jobs = (data ?? []) as Job[];
+  const jobsWithOffers = jobs.filter(job => job.job_offers?.length).map(job => job.id);
+  const { data: offerProfiles } = jobsWithOffers.length
+    ? await supabase.rpc("get_customer_offer_profiles", { p_job_ids: jobsWithOffers })
+    : { data: [] };
+  const profilesByOffer = new Map(
+    ((offerProfiles ?? []) as (CustomerOfferProfile & { offer_id: string })[])
+      .map(profile => [profile.offer_id, profile] as const)
+  );
 
   return <main className="request-page">
     <RealtimeRefresh />
@@ -120,14 +128,11 @@ export default async function AccountPage() {
                     <p>{job.description}</p>
                     <div className="section-heading"><div><h3>Compare offers ({offers.length})</h3></div></div>
                     {offers.length === 0 ? <p className="privacy-note">No offers yet. New offers will appear here when handymen respond.</p> :
-                      <div className="job-list">{offers.map(offer => <div className="review-summary" key={offer.id}>
-                        <div className="review-row"><small>OFFER PRICE</small><b>R{offer.amount_zar.toLocaleString("en-ZA")}</b></div>
-                        <div className="review-row"><small>ESTIMATED ARRIVAL</small><b>{arrivalLabel(offer.estimated_arrival_minutes)}</b></div>
+                      <div className="job-list">{offers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={profilesByOffer.get(offer.id)}>
                         <div className="review-row"><small>OFFER STATUS</small><b className="capitalize">{offer.status}</b></div>
-                        {offer.message && <p>{offer.message}</p>}
                         {offer.status === "accepted" && <p className="success-note">This offer is accepted. Your booking is confirmed.</p>}
                         {canChoose && (offer.status === "pending" || offer.status === "countered") && <div className="offer-decision-actions"><AcceptOfferButton offerId={offer.id} /><DeclineOfferButton offerId={offer.id} /></div>}
-                      </div>)}</div>}
+                      </CustomerOfferCard>)}</div>}
                     {canChoose && <CancelOpenRequestButton jobId={job.id} />}
                     {job.status === "confirmed" && <><p className="success-note">Your booking is confirmed.</p><div className="review-summary"><div className="review-row"><small>YOUR JOB ADDRESS</small><b>{job.street_address || "No street address was supplied."}</b></div></div><p className="privacy-note">You may cancel before work starts. If the handyman has marked themselves as on the way, a fixed R250 travel compensation will be recorded for them.</p>{job.handyman_en_route_at && <p className="success-note">The handyman marked themselves as on the way at {new Date(job.handyman_en_route_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}.</p>}{job.handyman_arrived_at && <><p className="success-note">Your handyman says they’ve arrived. Confirm once they’re with you and ready to start.</p><StartWorkButton jobId={job.id} customer /></>}<CancelBookingButton jobId={job.id} enRoute={Boolean(job.handyman_en_route_at)} /></>}
                     {job.status === "in_progress" && <><p className="success-note">This job is in progress. You can confirm completion after the work is finished and paid for.</p><ConfirmJobCompletionButton jobId={job.id} paymentMethod={job.payment_method ?? "platform"} /><CancelBookingButton jobId={job.id} enRoute={Boolean(job.handyman_en_route_at)} inProgress /></>}
