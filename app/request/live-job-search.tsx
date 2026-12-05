@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import CustomerSearchMap from "./customer-search-map";
+import CancelOpenRequestButton from "@/components/cancel-open-request-button";
 import AcceptOfferButton from "@/components/accept-offer-button";
 import { createClient } from "@/lib/supabase/client";
 import { arrivalLabel } from "@/lib/arrival-label";
@@ -28,7 +29,8 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning, la
 }) {
   const [search, setSearch] = useState<SearchState | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const isClosed = Boolean(search && search.job_status !== "open");
+  const [cancelled, setCancelled] = useState(false);
+  const isClosed = cancelled || Boolean(search && search.job_status !== "open");
 
   useEffect(() => {
     if (isClosed) return;
@@ -69,7 +71,7 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning, la
   }, [jobId, isClosed]);
 
   const offers = search?.offers ?? [];
-  const heading = isClosed
+  const heading = cancelled ? "Request cancelled" : isClosed
     ? (search?.job_status === "confirmed" ? "Booking confirmed" : "Request status updated")
     : offers.length ? `${offers.length} ${offers.length === 1 ? "offer" : "offers"} to review`
     : unavailable ? "Your request is posted"
@@ -97,7 +99,9 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning, la
         <AcceptOfferButton offerId={offer.id} disabled={unavailable} />
       </article>)}
     </div>}
+    {cancelled && <p>No cancellation fee applies.</p>}
     {!isClosed && <p className="form-hint">You can leave this screen and check the request in your account.</p>}
+    {!isClosed && <CancelOpenRequestButton jobId={jobId} onCancelled={() => setCancelled(true)} />}
     <Link href={`/account#job-${jobId}`} className="btn btn-dark">View request in my account</Link>
   </section>;
 }
