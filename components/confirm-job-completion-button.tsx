@@ -39,7 +39,7 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
       return;
     }
 
-    router.replace(`/account/receipt/${jobId}`);
+    router.replace(`/account/rating/${jobId}`);
   }
 
   async function handleAction() {

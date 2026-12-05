@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import CustomerJobRating from "@/components/customer-job-rating";
 import ServiceReceiptActions from "@/components/service-receipt-actions";
 
 const money = (value: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR", maximumFractionDigits: 2 }).format(value);
@@ -27,8 +26,7 @@ export default async function ServiceReceiptPage({ params }: { params: Promise<{
     <Link href={`/support?job=${jobId}`} className="btn btn-outline-dark">Get help with this booking</Link>
   </div></main>;
   if (!receipt) notFound();
-  const details = receipt as { handyman_name: string | null; service_amount_zar: number; payment_method: string; completed_at: string | null; platform_paid: boolean; stars: number | null };
-  const handymanName = details.handyman_name || "your handyman";
+  const details = receipt as { handyman_name: string | null; service_amount_zar: number; payment_method: string; completed_at: string | null; platform_paid: boolean };
   const platformPaid = details.payment_method === "platform" && details.platform_paid;
   const paymentLabel = platformPaid
     ? "Paid — platform payment verified"
@@ -42,7 +40,6 @@ export default async function ServiceReceiptPage({ params }: { params: Promise<{
   return <main className="request-page receipt-page">
     <header className="request-nav no-print"><div className="container request-nav-inner"><Link href="/account" className="brand"><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link><Link href="/account" className="text-link">Customer dashboard</Link></div></header>
     <div className="container request-shell">
-      <CustomerJobRating jobId={job.id} existingRating={details.stars} handymanName={handymanName} />
       <article className="request-card service-receipt">
       <div className="receipt-heading"><div><div className="eyebrow">HANDYMAN ON THE GO</div><h1>Service receipt</h1><p>Receipt {receiptNumber}</p></div><span className="receipt-mark">HGO</span></div>
       <div className="receipt-payment"><small>PAYMENT RECORD</small><strong>{paymentLabel}</strong></div>

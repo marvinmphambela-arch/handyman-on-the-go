@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -13,7 +14,6 @@ export default function CustomerJobRating({ jobId, existingRating, handymanName 
 }) {
   const [selected, setSelected] = useState(0);
   const [saved, setSaved] = useState(existingRating);
-  const [skipped, setSkipped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -35,7 +35,6 @@ export default function CustomerJobRating({ jobId, existingRating, handymanName 
     }
   }
 
-  if (skipped) return <p className="form-hint no-print"><button type="button" className="btn btn-outline-dark" onClick={() => setSkipped(false)}>Rate this job</button></p>;
   if (saved !== null) return <p className="success-note no-print" role="status">Your rating was saved. You gave {saved} out of 5 stars.</p>;
 
   return <section id="rating" className="request-card no-print" aria-labelledby="rating-heading">
@@ -54,7 +53,7 @@ export default function CustomerJobRating({ jobId, existingRating, handymanName 
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="button-row">
         <button className="btn btn-orange" type="submit" disabled={!selected || busy}>{busy ? "Saving…" : "Submit rating"}</button>
-        <button className="btn btn-outline-dark" type="button" disabled={busy} onClick={() => setSkipped(true)}>Skip for now</button>
+        {!busy && <Link href="/account" className="btn btn-outline-dark">Skip for now</Link>}
       </div>
     </form>
   </section>;
