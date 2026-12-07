@@ -5,6 +5,8 @@ on:
   schedule:
     # Monday at 19:00 SAST (UTC+2).
     - cron: "0 17 * * 1"
+    # Verify existing transfers daily at 09:23 SAST, including Monday.
+    - cron: "23 7 * * *"
 
 permissions: {}
 
@@ -21,6 +23,7 @@ jobs:
     steps:
       - name: Call the staging payout worker
         env:
+          PAYOUT_MODE: ${{ github.event.schedule == '23 7 * * *' && 'reconcile' || 'submit' }}
           WEEKLY_PAYOUT_CRON_TOKEN: ${{ secrets.WEEKLY_PAYOUT_CRON_TOKEN }}
         run: |
           python3 - <<'PY'
@@ -38,8 +41,9 @@ jobs:
           if not token:
               sys.exit("Missing the staging WEEKLY_PAYOUT_CRON_TOKEN secret.")
 
+          path = "weekly-payout-reconciliation" if os.environ["PAYOUT_MODE"] == "reconcile" else "weekly-payouts"
           request = Request(
-              "https://handyman-on-the-go.onrender.com/api/internal/weekly-payouts",
+              f"https://handyman-on-the-go.onrender.com/api/internal/{path}",
               method="POST",
               headers={"Authorization": f"Bearer {token}"},
           )
