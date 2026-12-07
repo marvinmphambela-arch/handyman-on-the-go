@@ -2,6 +2,11 @@ name: Test weekly payouts on staging
 
 on:
   workflow_dispatch:
+    inputs:
+      test_failure_notification:
+        description: "Simulate a failure without calling the payout worker"
+        type: boolean
+        default: false
   schedule:
     # Monday at 19:00 SAST (UTC+2).
     - cron: "0 17 * * 1"
@@ -16,7 +21,7 @@ concurrency:
 
 jobs:
   staging-payouts:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.test_failure_notification
     runs-on: ubuntu-latest
     timeout-minutes: 12
     environment: staging
@@ -64,3 +69,13 @@ jobs:
           if summary["errors"]:
               sys.exit(1)
           PY
+
+  notification-test:
+    if: github.event_name == 'workflow_dispatch' && inputs.test_failure_notification
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Simulate a payout workflow failure
+        run: |
+          echo "::error::Intentional failure to test GitHub Actions notifications. No payout worker was called."
+          exit 1
