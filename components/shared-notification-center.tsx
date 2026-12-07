@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { supportCaseLink } from "@/lib/support-case-link";
 import PushNotificationSettings from "./push-notification-settings";
 import { createClient } from "@/lib/supabase/client";
 
@@ -10,6 +11,7 @@ type NotificationRow = {
   id: string;
   recipient_role: "customer" | "handyman";
   job_id: string | null;
+  metadata: unknown;
   notification_type: string;
   title: string;
   message: string;
@@ -18,6 +20,7 @@ type NotificationRow = {
 };
 
 const styles: Record<string, { icon: string; tone: string }> = {
+  support_reply: { icon: "💬", tone: "offer" },
   handyman_offer_received: { icon: "💬", tone: "offer" },
   new_matching_job: { icon: "🧰", tone: "success" },
   offer_accepted: { icon: "🎉", tone: "success" },
@@ -73,7 +76,7 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
   const loadNotifications = useCallback(async () => {
     const { data, error: queryError } = await supabase
       .from("notifications")
-      .select("id, recipient_role, job_id, notification_type, title, message, read_at, created_at")
+      .select("id, recipient_role, job_id, metadata, notification_type, title, message, read_at, created_at")
       .eq("recipient_role", role)
       .is("read_at", null)
       .order("created_at", { ascending: false })
@@ -174,18 +177,19 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
           <PushNotificationSettings />
           {error && <p className="shared-notifications-error" role="alert">{error}</p>}
           {loading ? <p className="shared-notifications-empty">Loading your notifications…</p> :
-            items.length === 0 ? <p className="shared-notifications-empty">Important offer and booking updates will appear here.</p> :
+            items.length === 0 ? <p className="shared-notifications-empty">Offer, booking and support updates will appear here.</p> :
               <div className="shared-notifications-list">
                 {items.map(item => {
                   const style = styles[item.notification_type] ?? { icon: "🔔", tone: "muted" };
                   const isNewJob = item.notification_type === "new_matching_job";
-                  const href = isNewJob
+                  const caseHref = item.notification_type === "support_reply" ? supportCaseLink(item.metadata) : null;
+                  const href = caseHref ?? (isNewJob
                     ? "/handyman#new-jobs"
                     : item.job_id
                       ? role === "customer"
                         ? `/account#job-${item.job_id}`
                         : `/handyman?section=bookings#booking-${item.job_id}`
-                      : role === "customer" ? "/account" : "/handyman";
+                      : role === "customer" ? "/account" : "/handyman");
                   return (
                     <article className={`shared-notification-item ${item.read_at ? "is-read" : "is-unread"}`} key={item.id}>
                       <span className={`shared-notification-icon tone-${style.tone}`} aria-hidden="true">{style.icon}</span>
@@ -199,7 +203,7 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
                         <div className="shared-notification-actions">
                           <Link href={href} onClick={(event) => {
                             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                            if (role === "customer" && item.job_id) {
+                            if (!caseHref && role === "customer" && item.job_id) {
                               const card = document.getElementById(`job-${item.job_id}`);
                               if (card) {
                                 event.preventDefault();
@@ -215,7 +219,7 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
                               }
                             }
                             if (!item.read_at) void markAsRead(item.id);
-                          }}>{isNewJob ? "View job opportunities" : "View booking"}</Link>
+                          }}>{caseHref ? "View reply" : isNewJob ? "View job opportunities" : "View booking"}</Link>
                           {!item.read_at && <button type="button" onClick={() => void markAsRead(item.id)}>Mark as read</button>}
                         </div>
                       </div>

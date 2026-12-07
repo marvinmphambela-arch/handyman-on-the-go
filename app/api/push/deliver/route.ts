@@ -1,5 +1,6 @@
 import { createECDH, createHash, timingSafeEqual } from "node:crypto";
 import { sendNotification } from "web-push";
+import { supportCaseLink } from "@/lib/support-case-link";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -7,6 +8,7 @@ export const runtime = "nodejs";
 // Lock-screen previews describe the event without exposing job titles,
 // addresses, offer amounts or customer-entered messages.
 const previews = new Map<string, { title: string; body: string }>([
+  ["support_reply", { title: "HGO Support replied to your case", body: "Open your support case to read the reply." }],
   ["new_matching_job", { title: "New job near you", body: "A job matching your services is open. View the request to make an offer." }],
   ["handyman_offer_received", { title: "Handyman offer received", body: "You have an offer to review. Open the request for the price and arrival estimate." }],
   ["offer_accepted", { title: "Your offer was accepted", body: "The customer confirmed your booking. Open the app for the job details." }],
@@ -57,7 +59,7 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
   const { data: notification, error } = await admin.from("notifications")
-    .select("id,recipient_id,recipient_role,read_at,notification_type").eq("id", id).maybeSingle();
+    .select("id,recipient_id,recipient_role,read_at,notification_type,metadata").eq("id", id).maybeSingle();
   if (error) return new Response(null, { status: 503 });
   if (!notification || notification.read_at) return new Response(null, { status: 204 });
 
@@ -65,10 +67,11 @@ export async function POST(request: Request) {
     .select("endpoint,p256dh,auth").eq("recipient_id", notification.recipient_id);
   if (subscriptionError) return new Response(null, { status: 503 });
 
+  const caseHref = notification.notification_type === "support_reply" ? supportCaseLink(notification.metadata) : null;
   const payload = JSON.stringify({
     id,
     ...previews.get(notification.notification_type),
-    href: notification.recipient_role === "handyman" ? "/handyman" : "/account"
+    href: caseHref ?? (notification.recipient_role === "handyman" ? "/handyman" : "/account")
   });
 
   const results = await Promise.allSettled(subscriptions.map(async ({ endpoint, p256dh, auth }) => {

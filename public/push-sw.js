@@ -1,3 +1,10 @@
+function notificationHref(href) {
+  if (typeof href === "string" && /^\/support\?case=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(href)) {
+    return href;
+  }
+  return href === "/handyman" ? "/handyman" : "/account";
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
@@ -19,12 +26,12 @@ self.addEventListener("push", (event) => {
     body,
     tag: typeof data?.id === "string" ? data.id : undefined,
     icon: "/push-icon-192.png",
-    data: { href: data?.href === "/handyman" ? "/handyman" : "/account" }
+    data: { href: notificationHref(data?.href) }
   }));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const href = event.notification.data?.href === "/handyman" ? "/handyman" : "/account";
+  const href = notificationHref(event.notification.data?.href);
   event.waitUntil(self.clients.openWindow(href));
 });
