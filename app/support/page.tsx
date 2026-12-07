@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import CaseForm from "./case-form";
+import styles from "./support.module.css";
 
 const statuses = { open: "Open", awaiting_customer: "Awaiting your reply", resolved: "Resolved" };
 const categories = { booking: "Booking", payment: "Payment", payout: "Payout", account: "Account", other: "Other" };
@@ -80,10 +81,10 @@ export default async function SupportPage({ searchParams }: {
       <Link href={home} className="back-link">Back to dashboard</Link>
       {selected && <Link href="/support" className="back-link">{admin ? "Support queue" : "My cases"}</Link>}
     </div></header>
-    <div className="container request-shell">
+    <div className={`container request-shell ${styles.shell}`}>
       <div className="request-heading"><h1>{admin ? "Support queue" : "HGO support"}</h1></div>
       {detail?.error && <p className="form-error" role="alert">We couldn’t load this case. Try refreshing.</p>}
-      {selected && <section className="request-card">
+      {selected && <section className={`request-card ${styles.card}`}>
         <h2>{selected.subject}</h2>
         <p>{reference(selected.id)} · {categories[selected.category as keyof typeof categories]} · {labelStatus(selected.status as keyof typeof statuses)}</p>
         {admin && <p className="form-hint">Requester ID {selected.requester_id}</p>}
@@ -96,23 +97,23 @@ export default async function SupportPage({ searchParams }: {
           {admin && <> · <Link href="/admin#payouts">Open Payouts</Link></>}
         </p>}
         {messageError && <p className="form-error" role="alert">We couldn’t load the conversation.</p>}
-        <div className="job-list">{messages?.map(message => <article className="review-summary" key={message.id}>
+        <div className={styles.list}>{messages?.map(message => <article className={styles.message} key={message.id}>
           <strong>{message.from_support ? "HGO support" : admin ? "Requester" : "You"}</strong>
           <p className="form-hint"><time dateTime={message.created_at}>{timeLabel(message.created_at)}</time></p>
-          <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
+          <p className={styles.messageBody}>{message.body}</p>
         </article>)}</div>
         {!messageError && <CaseForm key={selected.id} admin={admin} caseId={selected.id} />}
       </section>}
       {!caseId && <>
-        {!admin && !queueError && <section className="request-card">
+        {!admin && !queueError && <section className={`request-card ${styles.card}`}>
           <h2>Get help</h2>
           {jobId && <p className="form-hint">This case will be linked to the booking you opened it from.</p>}
           {payoutId && <p className="form-hint">This case will be linked to the selected payout.</p>}
           <CaseForm admin={false} jobId={jobId} payoutId={payoutId} />
         </section>}
-        <section className="request-card">
+        <section className={`request-card ${styles.card}`}>
           <h2>{admin ? "Cases" : "My cases"}</h2>
-          {admin && <nav className="button-row" aria-label="Filter support cases">
+          {admin && <nav className={`button-row ${styles.filters}`} aria-label="Filter support cases">
             {(["open", "awaiting_customer", "resolved", "all"] as const).map(item =>
               <Link key={item} href={queueUrl(item)} aria-current={status === item ? "page" : undefined}
                 className={status === item ? "btn btn-navy" : "btn btn-outline-dark"}>
@@ -120,16 +121,20 @@ export default async function SupportPage({ searchParams }: {
               </Link>)}
           </nav>}
           {queueError ? <p className="form-error" role="alert">We couldn’t load support cases.</p>
-            : cases?.length ? <div className="job-list">{cases.slice(0, pageSize).map(item =>
-              <Link className="review-summary" key={item.id} href={`/support?case=${item.id}`}>
+            : cases?.length ? <div className={styles.list}>{cases.slice(0, pageSize).map(item =>
+              <Link className={styles.caseLink} key={item.id} href={`/support?case=${item.id}`}>
                 <strong>{item.subject}</strong>
-                <p className="form-hint">{reference(item.id)} · {labelStatus(item.status as keyof typeof statuses)} · {timeLabel(item.updated_at)}</p>
+                <span className={styles.caseMeta}>
+                  <span>{reference(item.id)}</span>
+                  <span>{labelStatus(item.status as keyof typeof statuses)}</span>
+                  <time dateTime={item.updated_at}>{timeLabel(item.updated_at)}</time>
+                </span>
               </Link>
             )}</div> : <p className="form-hint">No cases to show.</p>}
-          <div className="button-row">
+          {(page > 1 || (cases?.length ?? 0) > pageSize) && <div className={`button-row ${styles.pagination}`}>
             {page > 1 && <Link className="btn btn-outline-dark" href={queueUrl(status, page - 1)}>Previous</Link>}
             {(cases?.length ?? 0) > pageSize && <Link className="btn btn-outline-dark" href={queueUrl(status, page + 1)}>Next</Link>}
-          </div>
+          </div>}
         </section>
       </>}
     </div>
