@@ -2,6 +2,23 @@
 set -euo pipefail
 umask 077
 
+# A separate raw password avoids manual URI escaping on mobile.
+if [[ -n "${HGO_STAGING_DB_PASSWORD:-}" ]]; then
+  HGO_STAGING_DB_URL=$(python3 - <<'PY_URI'
+import os
+from urllib.parse import quote, urlsplit, urlunsplit
+
+url = urlsplit(os.environ["HGO_STAGING_DB_URL"])
+if not url.username or not url.hostname:
+    raise SystemExit("HGO_STAGING_DB_URL must contain the staging Session pooler URI.")
+password = quote(os.environ["HGO_STAGING_DB_PASSWORD"], safe="")
+print(urlunsplit(url._replace(netloc=f"{url.username}:{password}@{url.hostname}:{url.port}")))
+PY_URI
+  )
+  export HGO_STAGING_DB_URL
+  unset HGO_STAGING_DB_PASSWORD
+fi
+
 python3 - <<'PY'
 import os
 from urllib.parse import parse_qs, urlsplit

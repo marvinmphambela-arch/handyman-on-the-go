@@ -24,6 +24,7 @@ jobs:
           node-version: "22"
       - name: Export, encrypt and verify a rollback-only restore
         env:
+          HGO_STAGING_DB_PASSWORD: ${{ secrets.HGO_STAGING_DB_PASSWORD }}
           HGO_STAGING_DB_URL: ${{ secrets.HGO_STAGING_DB_URL }}
           HGO_RESTORE_TEST_DB_URL: ${{ secrets.HGO_RESTORE_TEST_DB_URL }}
           HGO_BACKUP_PASSPHRASE: ${{ secrets.HGO_BACKUP_PASSPHRASE }}
