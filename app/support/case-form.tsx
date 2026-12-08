@@ -72,8 +72,12 @@ export default function CaseForm({ jobId, payoutId, caseId, admin, safetyJobId, 
         router.push(`/support?case=${encodeURIComponent(data)}`);
         router.refresh();
       }
-    } catch {
-      setError("We couldn’t save your message. Check that the details are complete and try again.");
+    } catch (failure) {
+      if (safetyJobId && (failure as { code?: string } | null)?.code === "HG002") {
+        setError("This booking is already under review. Open Get help to contact HGO support.");
+      } else {
+        setError("We couldn’t save your message. Check that the details are complete and try again.");
+      }
     } finally {
       setBusy(false);
     }

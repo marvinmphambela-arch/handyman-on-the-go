@@ -244,11 +244,11 @@ export default async function HandymanDashboard() {
             <div className="review-row"><small>AREA</small><b>{booking.suburb ? booking.suburb + ", " : ""}{booking.city}</b></div>
           </div>
           <div className="button-row customer-job-actions">
-            {!booking.safety_review_pending && <Link href={`/support?safety=${booking.id}`} className="btn btn-outline-dark">Safety concern</Link>}
-            <Link href={booking.safety_review_pending ? "/support" : `/support?job=${booking.id}`} className="btn btn-navy">Get help with this booking</Link>
+            {!booking.safety_review_pending && <Link href={`/support?safety=${booking.id}`} className="btn btn-safety">Safety concern</Link>}
+            <Link href={`/support?job=${booking.id}`} className="btn btn-navy">Get help with this booking</Link>
           </div>
           <p className="privacy-note">This address is visible only because your offer was accepted for this booking. Keep it private.</p>
-          {booking.safety_review_pending ? <p className="privacy-note">This booking is paused. Only HGO support can resume or cancel it. Follow your report in My cases.</p>
+          {booking.safety_review_pending ? <p className="privacy-note">This booking is paused. Only HGO support can resume or cancel it.</p>
             : booking.status === "in_progress" ? <p className="success-note">Work is marked as in progress.</p> : booking.handyman_en_route_at ? <><p className="success-note">You marked yourself as on the way at {new Date(booking.handyman_en_route_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}.</p>{booking.handyman_arrived_at ? <p className="success-note">Waiting for the customer to confirm your arrival.</p> : <StartWorkButton jobId={booking.id} />}</> : <MarkEnRouteButton jobId={booking.id} />}
         </article>)}</div>}
       <div className="section-heading"><div><div className="eyebrow">PREVIOUS OFFERS</div><h2>Previous offers ({rejectedJobs.length})</h2></div></div>

@@ -976,3 +976,20 @@ select:disabled { opacity: .65; cursor: not-allowed; }
   max-height: 70dvh;
   object-fit: contain;
 }
+
+.btn-safety {
+  background: #b42318;
+  border-color: #b42318;
+  color: #fff;
+}
+
+.btn-safety:hover {
+  background: #912018;
+  border-color: #912018;
+  color: #fff;
+}
+
+.btn-safety:focus-visible {
+  outline: 2px solid #b42318;
+  outline-offset: 2px;
+}

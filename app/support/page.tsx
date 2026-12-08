@@ -44,7 +44,7 @@ export default async function SupportPage({ searchParams }: {
   const admin = profile?.role === "admin";
   const home = admin ? "/admin" : profile?.role === "handyman" ? "/handyman" : "/account";
   const caseId = uuid(params.case);
-  const safetyJobId = profile?.role === "handyman" ? uuid(params.safety) : undefined;
+  const safetyJobId = (profile?.role === "handyman" || profile?.role === "customer") ? uuid(params.safety) : undefined;
   const jobId = safetyJobId ?? uuid(params.job);
   const payoutId = jobId ? undefined : uuid(params.payout);
   const status = admin && params.status !== "all"
@@ -110,7 +110,7 @@ export default async function SupportPage({ searchParams }: {
       {!caseId && <>
         {!admin && !queueError && <section className={`request-card ${styles.card}`}>
           <h2>{safetyJobId ? "Report a safety concern" : "Get help"}</h2>
-          {safetyJobId && <p className="privacy-note">Move somewhere safe before sending this report. If you’re in immediate danger, contact emergency services. Your report goes to HGO support and pauses the booking for review. The customer sees the booking status.</p>}
+          {safetyJobId && <p className="privacy-note">Move somewhere safe before sending this report. If you’re in immediate danger, contact emergency services. Your report goes to HGO support and pauses the booking for review. The other party sees the booking status.</p>}
           {jobId && !safetyJobId && <p className="form-hint">This case will be linked to the booking you opened it from.</p>}
           {payoutId && <p className="form-hint">This case will be linked to the selected payout.</p>}
           <CaseForm admin={false} jobId={jobId} payoutId={payoutId} safetyJobId={safetyJobId} />
