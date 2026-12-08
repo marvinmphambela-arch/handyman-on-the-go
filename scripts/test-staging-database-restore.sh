@@ -156,15 +156,37 @@ if [[ "$target_empty" != t ]]; then
   exit 1
 fi
 
+# Managed roles may already exist on the test project.
+# Only make the archived CREATE ROLE statements conditional during replay.
+python3 - "$scratch/restore/roles.sql" > "$scratch/restore/replay-roles.sql" <<'PY_ROLES'
+import re
+import sys
+
+with open(sys.argv[1]) as roles:
+    for line in roles:
+        match = re.fullmatch(r'CREATE ROLE "((?:[^"]|"")+)";\n?', line)
+        if match:
+            role = match.group(1).replace('""', '"')
+            literal = "'" + role.replace("'", "''") + "'"
+            print(f"SELECT pg_catalog.format('CREATE ROLE %I', {literal}) "
+                  f"WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = {literal})")
+            print(r"\gexec")
+        else:
+            print(line, end="")
+PY_ROLES
+
 # Test the backup in one session and roll back the restored schema and data.
 # Hold the target's existing Storage objects out of the way inside that transaction.
 if ! {
   printf '%s\n' '\echo restore_phase=prepare' 'BEGIN;' 'SET session_replication_role = replica;'
   printf '%s\n' '\echo restore_phase=storage' 'DELETE FROM storage.objects;' 'DELETE FROM storage.buckets;'
-  for phase in roles schema data; do
-    printf '\n\\echo restore_phase=%s\n' "$phase"
-    cat "$scratch/restore/$phase.sql"
-  done
+  printf '\n\\echo restore_phase=roles\n'
+  cat "$scratch/restore/replay-roles.sql"
+  printf '\n\\echo restore_phase=schema\n'
+  cat "$scratch/restore/schema.sql"
+  printf '\n\\echo restore_phase=data\n'
+  printf '%s\n' 'SET session_replication_role = replica;'
+  cat "$scratch/restore/data.sql"
   printf '%s\n' '\echo restore_phase=counts'
   cat "$scratch/counts.sql"
   printf '%s\n' 'ROLLBACK;'
