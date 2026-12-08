@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import FairPriceGuidance from "../fairprice-guidance";
@@ -12,7 +13,8 @@ type Offer = {
   status: string;
 };
 
-export default function HandymanOfferForm({ jobId, service, city, suburb, urgency, province, crewSize }: {
+export default function HandymanOfferForm({ jobId, service, city, suburb, urgency, province, crewSize, hasProfilePhoto }: {
+  hasProfilePhoto: boolean | null;
   jobId: string; service: string; city: string; suburb: string | null; urgency: string; province: string | null; crewSize: number;
 }) {
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -25,6 +27,8 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [photoRequiredByServer, setPhotoRequiredByServer] = useState(false);
+  const needsPhoto = photoRequiredByServer || (hasProfilePhoto === false && (!offer || offer.status === "rejected"));
 
   useEffect(() => {
     let active = true;
@@ -54,8 +58,13 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     return () => { active = false; };
   }, [jobId]);
 
+  useEffect(() => {
+    if (hasProfilePhoto) setPhotoRequiredByServer(false);
+  }, [hasProfilePhoto]);
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (needsPhoto) return;
     setSaving(true); setError(""); setNotice("");
     const price = Number(amount);
     const eta = Number(arrival);
@@ -77,6 +86,11 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
       ? await supabase.from("job_offers").update({ ...values, ...(offer.status === "rejected" ? { status: "pending" } : {}) }).eq("id", offer.id).eq("status", offer.status).select("id, amount_zar, message, estimated_arrival_minutes, status").single()
       : await supabase.from("job_offers").insert({ job_id: jobId, handyman_id: user.id, ...values, status: "pending" }).select("id, amount_zar, message, estimated_arrival_minutes, status").single();
     if (result.error || !result.data) {
+      if (result.error?.message === "handyman_offer_profile_photo_required") {
+        setPhotoRequiredByServer(true);
+        setSaving(false);
+        return;
+      }
       setError(result.error?.code === "23505"
         ? "You already have an offer on this job. Refresh the page to load it."
         : result.error
@@ -91,6 +105,12 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
 
   if (loading) return <p className="form-hint">Checking your offer…</p>;
   if (offer && !["pending", "rejected"].includes(offer.status)) return <p className="privacy-note">Your offer is currently {offer.status}. It can no longer be edited here.</p>;
+
+  if (needsPhoto) return <div className="offer-form">
+    <h3>Add a profile photo to send offers</h3>
+    <p className="form-hint">Use a clear photo of your face so customers can recognise you.</p>
+    <Link className="btn btn-navy" href="/handyman?section=profile#my-profile">Add profile photo</Link>
+  </div>;
 
   return <form className="offer-form" onSubmit={submit}>
     <h3>{offer?.status === "rejected" ? "Revise your offer" : offer ? "Update your offer" : "Make an offer"}</h3>

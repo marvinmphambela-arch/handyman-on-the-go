@@ -1,10 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import HandymanProfilePhoto, { handymanPhotoBucket } from "@/components/handyman-profile-photo";
 import { createClient } from "@/lib/supabase/client";
 
 export default function ProfilePhotoSettings({ handymanId }: { handymanId: string }) {
+  const router = useRouter();
   const path = `${handymanId}/profile`;
   const [revision, setRevision] = useState(0);
   const [hasPhoto, setHasPhoto] = useState(false);
@@ -30,6 +32,7 @@ export default function ProfilePhotoSettings({ handymanId }: { handymanId: strin
       setHasPhoto(Boolean(file));
       setRevision(value => value + 1);
       setMessage(file ? "Profile photo saved." : "Profile photo removed.");
+      router.refresh();
     } catch {
       setError("We couldn’t update your profile photo. Please try again.");
     } finally {
@@ -39,7 +42,7 @@ export default function ProfilePhotoSettings({ handymanId }: { handymanId: strin
 
   return <section className="request-card">
     <h3>Profile photo</h3>
-    <p className="form-hint">Customers can see this photo when you send them an offer.</p>
+    <p className="form-hint">Upload a clear photo of your face before you send offers. Customers can see it on your offers and confirmed bookings.</p>
     <HandymanProfilePhoto key={revision} path={path} onPhotoLoaded={setHasPhoto} />
     <label className="field-label" htmlFor="handyman-profile-photo">{hasPhoto ? "Change photo" : "Choose a photo"}</label>
     <input id="handyman-profile-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}

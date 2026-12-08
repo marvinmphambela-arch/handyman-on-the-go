@@ -105,7 +105,7 @@ export default async function HandymanDashboard() {
 
   if (profile?.role !== "handyman") redirect("/account");
 
-  const [opportunitiesResult, rejectedOffersResult, bookingsResult, notificationsResult, walletResult, walletTransactionsResult, earningsResult, payoutsResult, carryforwardsResult, earningsSummaryResult] = await Promise.all([
+  const [opportunitiesResult, rejectedOffersResult, bookingsResult, notificationsResult, walletResult, walletTransactionsResult, earningsResult, payoutsResult, carryforwardsResult, earningsSummaryResult, profilePhotoResult] = await Promise.all([
     supabase.from("jobs")
       .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, province, urgency, payment_method, created_at, service_categories(name)")
       .eq("status", "open")
@@ -127,8 +127,12 @@ export default async function HandymanDashboard() {
     supabase.from("handyman_earnings").select("id, job_id, labour_amount_zar, commission_total_zar, commission_wallet_amount_zar, commission_shortfall_zar, commission_carryforward_deducted_zar, commission_amount_zar, net_earnings_zar, payment_method, status, completed_at").eq("handyman_id", user.id).order("completed_at", { ascending: false }).limit(20),
     supabase.from("handyman_payout_requests").select("id, payout_type, gross_amount_zar, fee_amount_zar, net_amount_zar, status, requested_at").eq("handyman_id", user.id).order("requested_at", { ascending: false }).limit(10),
     supabase.from("handyman_commission_carryforwards").select("remaining_amount_zar").eq("handyman_id", user.id).gt("remaining_amount_zar", 0),
-    supabase.rpc("get_handyman_earnings_summary", { p_handyman_id: user.id })
+    supabase.rpc("get_handyman_earnings_summary", { p_handyman_id: user.id }),
+    supabase.storage.from("handyman-profile-photos").list(user.id, { search: "profile" })
   ]);
+
+  const hasProfilePhoto = profilePhotoResult.error ? null
+    : (profilePhotoResult.data ?? []).some(photo => photo.name === "profile" && photo.id !== null);
 
   const rejectedJobIds = [...new Set((rejectedOffersResult.data ?? []).map(offer => offer.job_id))];
   const rejectedJobsResult = rejectedJobIds.length > 0
@@ -223,7 +227,7 @@ export default async function HandymanDashboard() {
           {job.photoUrls && job.photoUrls.length > 0 && <JobPhotoGallery photos={job.photoUrls} />}
           <p className="form-hint">{job.suburb ? job.suburb + ", " : ""}{job.city}</p>
           <p className="privacy-note">Customer contact details and exact street address are hidden to protect privacy.</p>
-          <HandymanOfferForm jobId={job.id} service={category ?? ""} city={job.city} suburb={job.suburb} urgency={job.urgency} province={job.province} crewSize={job.crew_size} />
+          <HandymanOfferForm hasProfilePhoto={hasProfilePhoto} jobId={job.id} service={category ?? ""} city={job.city} suburb={job.suburb} urgency={job.urgency} province={job.province} crewSize={job.crew_size} />
         </article>;
       })}</div>}
         </>}

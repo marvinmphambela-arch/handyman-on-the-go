@@ -1,6 +1,7 @@
 import BusinessWorkspace, { type CustomerBusiness } from "./business-workspace";
 import JobRequirements, { type JobRequirements as Requirements } from "@/components/job-requirements";
 import Link from "next/link";
+import HandymanProfilePhoto from "@/components/handyman-profile-photo";
 import CustomerOfferCard, { type CustomerOfferProfile } from "@/components/customer-offer-card";
 import { redirect } from "next/navigation";
 import { businessWorkspaceEnabled } from "@/lib/business-workspace";
@@ -135,14 +136,16 @@ export default async function AccountPage() {
               const category = Array.isArray(job.service_categories) ? job.service_categories[0]?.name : job.service_categories?.name;
               const offers = job.job_offers ?? [];
               const acceptedOffer = offers.find(offer => offer.status === "accepted");
-              const bookedHandymanName = acceptedOffer ? profilesByOffer.get(acceptedOffer.id)?.handyman_name?.trim() : undefined;
+              const bookedHandyman = acceptedOffer ? profilesByOffer.get(acceptedOffer.id) : undefined;
+              const bookedHandymanName = bookedHandyman?.handyman_name?.trim();
               const canChoose = job.status === "open" && !acceptedOffer;
               return <article className="request-card customer-job-card" id={`job-${job.id}`} tabIndex={-1} key={job.id}>
                 <div className="customer-job-topline"><div className="eyebrow">{category ?? "Home service"}</div><StatusBadge status={job.status} /></div>
                 <h3 className="customer-job-title">{job.title}</h3>
-                {job.status === "confirmed" && <p className="customer-job-provider">
-                  {bookedHandymanName ? <>Booked with <strong>{bookedHandymanName}</strong></> : "Handyman name unavailable"}
-                </p>}
+                {job.status === "confirmed" && <div className="customer-job-provider">
+                  <HandymanProfilePhoto key={bookedHandyman?.photo_path ?? ""} path={bookedHandyman?.photo_path} />
+                  <span>{bookedHandymanName ? <>Booked with <strong>{bookedHandymanName}</strong></> : "Handyman name unavailable"}</span>
+                </div>}
                 <JobRequirements job={job} />
                 <div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🏦"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : job.payment_method === "direct_eft" ? "Direct EFT" : "Payment method not recorded"}</span></div>
                 <p className="customer-job-location">{job.suburb ? job.suburb + ", " : ""}{job.city} · {job.urgency}</p>

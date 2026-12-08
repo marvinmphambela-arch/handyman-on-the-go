@@ -429,6 +429,9 @@ select:disabled { opacity: .65; cursor: not-allowed; }
 .customer-job-topline{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .customer-job-title{font-size:19px;letter-spacing:-.45px;margin:12px 0 5px;color:var(--navy)}
 .customer-job-provider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0 0 12px;
   color: var(--navy);
   font-size: 14px;
