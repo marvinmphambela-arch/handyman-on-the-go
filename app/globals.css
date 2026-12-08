@@ -428,6 +428,12 @@ select:disabled { opacity: .65; cursor: not-allowed; }
 .customer-job-card{padding:20px 22px;box-shadow:none}
 .customer-job-topline{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .customer-job-title{font-size:19px;letter-spacing:-.45px;margin:12px 0 5px;color:var(--navy)}
+.customer-job-provider {
+  margin: 0 0 12px;
+  color: var(--navy);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
 .customer-job-location{font-size:11px;color:var(--muted);margin:0 0 14px}
 .customer-job-details{border-top:1px solid #edf0ed;margin-top:12px}
 .customer-job-details>summary{display:flex;align-items:center;justify-content:space-between;padding:13px 0 2px;cursor:pointer;list-style:none;color:#a65b28;font-size:11px;font-weight:800}
