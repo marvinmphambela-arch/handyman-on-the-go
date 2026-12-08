@@ -20,6 +20,12 @@ type BusinessSite = {
   longitude: number;
 };
 
+function splitAddressSearch(query: string) {
+  const trimmed = query.trim();
+  const match = /^(\d+[a-z]?(?:[-/]\d+[a-z]?)?)\s+(?=[\p{L}\d])(.+)$/iu.exec(trimmed);
+  return match ? { number: match[1], streetQuery: match[2] } : { number: "", streetQuery: trimmed };
+}
+
 const steps = ["The job", "Location", "Review"];
 const photoAccept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
 
@@ -130,18 +136,30 @@ export default function NewRequestPage() {
     const timer = setTimeout(async () => {
       setAddressSearching(true);
       try {
-        const params = new URLSearchParams({ q: `${addressQuery.trim()}, Gauteng, South Africa`, limit: "6", lang: "en", lat: "-26.2041", lon: "28.0473", bbox: "27.0,-27.5,29.5,-25.0" });
-        const response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, { signal: controller.signal });
-        if (!response.ok) throw new Error("Address search unavailable");
-        const data = await response.json();
-        const results = (data.features ?? []).map((feature: any) => {
+        const { number: typedNumber, streetQuery } = splitAddressSearch(addressQuery);
+        async function search(query: string) {
+          const params = new URLSearchParams({ q: `${query}, Gauteng, South Africa`, limit: "6", lang: "en", lat: "-26.2041", lon: "28.0473", bbox: "27.0,-27.5,29.5,-25.0" });
+          const response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, { signal: controller.signal });
+          if (!response.ok) throw new Error("Address search unavailable");
+          const data = await response.json();
+          return data.features ?? [];
+        }
+
+        const matches = await search(addressQuery.trim());
+        const features = !matches.length && typedNumber ? await search(streetQuery) : matches;
+        const results = features.map((feature: any) => {
           const p = feature.properties ?? {};
           const suburbName = p.suburb || p.district || p.locality || (p.name !== p.housenumber ? p.name : "") || "";
           const cityName = p.city || p.county || p.state || "Gauteng";
-          const number = typeof p.housenumber === "string" || typeof p.housenumber === "number"
+          const providerNumber = typeof p.housenumber === "string" || typeof p.housenumber === "number"
             ? String(p.housenumber).trim() : "";
-          const place = p.name && String(p.name).trim() !== number ? p.name : "";
+          const name = typeof p.name === "string" ? p.name.trim() : "";
+          const namedAddress = splitAddressSearch(name);
+          const numberedStreetName = p.street && namedAddress.number
+            && namedAddress.streetQuery.toLowerCase() === String(p.street).trim().toLowerCase();
+          const place = name === providerNumber || numberedStreetName ? "" : name;
           const street = p.street || place;
+          const number = typedNumber || providerNumber || (numberedStreetName ? namedAddress.number : "");
           const addressWithoutNumber = [...new Set([street, place, suburbName, cityName, "South Africa"].filter(Boolean))].join(", ");
           const label = [number, addressWithoutNumber].filter(Boolean).join(" ");
           const coordinates = feature.geometry?.coordinates ?? [];
@@ -363,7 +381,7 @@ export default function NewRequestPage() {
           </div>
         </div>}
         {step === 1 && <div className="form-step"><div className="step-kicker">STEP 2 OF 3</div><h2>Where is the job?</h2><p className="form-hint">Enter the location where the work is needed.</p>
-          <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>Select a street or address, then check the house number.</small></span></div>
+          <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>Select an address, then check or add the building number.</small></span></div>
           {businessId && businessSites.length > 0 && <div>
             <label className="field-label" htmlFor="saved-business-site">Saved site</label>
             <select id="saved-business-site" className="choice-select" value={selectedSiteId}
@@ -373,7 +391,7 @@ export default function NewRequestPage() {
             </select>
           </div>}
           <label className="field-label" htmlFor="address-search">Search for the job address</label>
-          <input id="address-search" value={addressQuery} onChange={(e) => { setAddressQuery(e.target.value); setSelectedSiteId(""); setAddressSelected(false); setAddressWithoutNumber(""); setHouseNumber(""); setAddressSearching(false); setJobLatitude(null); setJobLongitude(null); setAddressSuggestions([]); }} placeholder="Start typing a street, suburb or building..." autoComplete="off"/>
+          <input id="address-search" value={addressSelected ? address : addressQuery} onChange={(e) => { setAddressQuery(e.target.value); setSelectedSiteId(""); setAddressSelected(false); setAddressWithoutNumber(""); setHouseNumber(""); setAddressSearching(false); setJobLatitude(null); setJobLongitude(null); setAddressSuggestions([]); }} placeholder="Start typing a street, suburb or building..." autoComplete="off"/>
           {addressSearching && <p className="form-hint">Searching addresses…</p>}
           {addressSuggestions.length > 0 && <div className="address-suggestions" role="listbox" aria-label="Address suggestions">{addressSuggestions.map((item, index) => <button type="button" className="address-suggestion" key={`${item.label}-${index}`} onClick={() => { setAddressWithoutNumber(item.addressWithoutNumber); setHouseNumber(item.houseNumber); setAddressQuery(item.label); setSuburb(item.suburb || suburb); setCity(item.city || city); setJobLatitude(Number.isFinite(item.latitude) ? item.latitude : null); setJobLongitude(Number.isFinite(item.longitude) ? item.longitude : null); setAddressSelected(true); setAddressSuggestions([]); }}><MapPin size={16}/><span>{item.label}</span></button>)}</div>}
           {addressSelected && !selectedSiteId && <div>
