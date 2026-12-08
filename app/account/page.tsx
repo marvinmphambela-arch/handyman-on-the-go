@@ -48,6 +48,10 @@ type Job = Requirements & {
   job_offers: Offer[];
 };
 
+function visibleBookingStatus(job: Job) {
+  return job.safety_review_pending ? "under_review" : job.status;
+}
+
 export default async function AccountPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -119,15 +123,16 @@ export default async function AccountPage() {
       {!error && jobs.length === 0 && <section className="request-card completion"><h2>No job requests yet.</h2><p>When you post a home service request, it will appear here with any offers from handymen.</p><Link href="/request" className="btn btn-orange">Post your first job</Link></section>}
       {!error && jobs.length > 0 && (() => {
         const groups = [
+          { title: "Bookings under review", description: "Bookings paused while HGO reviews a concern.", statuses: ["under_review"] },
           { title: "Open requests", description: "Review handyman offers and compare prices.", statuses: ["open"] },
           { title: "Confirmed bookings", description: "View confirmed booking details and available actions.", statuses: ["confirmed"] },
           { title: "Jobs in progress", description: "Follow active work and confirm completion when ready.", statuses: ["in_progress"] },
           { title: "Completed & cancelled", description: "Your previous jobs and booking history.", statuses: ["completed", "cancelled"] },
         ];
-        return <div className="customer-job-groups">{groups.map((group, groupIndex) => {
-          const groupJobs = jobs.filter(job => group.statuses.includes(job.status));
+        return <div className="customer-job-groups">{groups.map(group => {
+          const groupJobs = jobs.filter(job => group.statuses.includes(visibleBookingStatus(job)));
           if (groupJobs.length === 0) return null;
-          return <details className="customer-job-group" key={group.title} open={groupIndex === 0}>
+          return <details className="customer-job-group" key={group.title} open={group.statuses.includes("open") || group.statuses.includes("under_review")}>
             <summary className="customer-group-summary">
               <span className="customer-group-copy"><strong>{group.title}</strong><small>{group.description}</small></span>
               <span className="customer-group-count">{groupJobs.length}</span>
@@ -141,7 +146,7 @@ export default async function AccountPage() {
               const bookedHandymanName = bookedHandyman?.handyman_name?.trim();
               const canChoose = job.status === "open" && !acceptedOffer;
               return <article className="request-card customer-job-card" id={`job-${job.id}`} tabIndex={-1} key={job.id}>
-                <div className="customer-job-topline"><div className="eyebrow">{category ?? "Home service"}</div><StatusBadge status={job.status} /></div>
+                <div className="customer-job-topline"><div className="eyebrow">{category ?? "Home service"}</div><StatusBadge status={visibleBookingStatus(job)} /></div>
                 <h3 className="customer-job-title">{job.title}</h3>
                 {job.status === "confirmed" && <div className="customer-job-provider">
                   <HandymanProfilePhoto key={bookedHandyman?.photo_path ?? ""} path={bookedHandyman?.photo_path} preview />
@@ -150,7 +155,7 @@ export default async function AccountPage() {
                 <JobRequirements job={job} />
                 <div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🏦"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : job.payment_method === "direct_eft" ? "Direct EFT" : "Payment method not recorded"}</span></div>
                 <p className="customer-job-location">{job.suburb ? job.suburb + ", " : ""}{job.city} · {job.urgency}</p>
-                {job.safety_review_pending && <p className="privacy-note">Booking under review. HGO will follow up through support.</p>}
+                {job.safety_review_pending && <p className="privacy-note">HGO will follow up through support.</p>}
                 <details className="customer-job-details">
                   <summary>View job details and actions</summary>
                   <div className="customer-job-detail-content">
