@@ -36,7 +36,7 @@ export default async function AdminRevenue({ searchParams }: { searchParams: Pro
         <button className="btn btn-outline-dark" type="submit">Apply dates</button>
         {report && <Link href={`/admin/revenue/export?${period}`} className="btn btn-outline-dark">Download CSV</Link>}
       </form>
-      <p>Dates and times are shown in SAST.</p>
+      <p className={styles.dateNote}>Dates and times are shown in SAST.</p>
       {invalidRange && <p className="form-error" role="alert">The end date must be on or after the start date.</p>}
       {!invalidRange && !report && <p className="form-error" role="alert">The revenue report is unavailable. Try again later.</p>}
       {report && totals && <>
