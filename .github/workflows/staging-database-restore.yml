@@ -26,6 +26,7 @@ jobs:
         env:
           HGO_STAGING_DB_PASSWORD: ${{ secrets.HGO_STAGING_DB_PASSWORD }}
           HGO_STAGING_DB_URL: ${{ secrets.HGO_STAGING_DB_URL }}
+          HGO_RESTORE_TEST_DB_PASSWORD: ${{ secrets.HGO_RESTORE_TEST_DB_PASSWORD }}
           HGO_RESTORE_TEST_DB_URL: ${{ secrets.HGO_RESTORE_TEST_DB_URL }}
           HGO_BACKUP_PASSPHRASE: ${{ secrets.HGO_BACKUP_PASSPHRASE }}
         run: bash scripts/test-staging-database-restore.sh

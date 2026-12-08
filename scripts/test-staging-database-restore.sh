@@ -2,22 +2,32 @@
 set -euo pipefail
 umask 077
 
-# A separate raw password avoids manual URI escaping on mobile.
-if [[ -n "${HGO_STAGING_DB_PASSWORD:-}" ]]; then
-  HGO_STAGING_DB_URL=$(python3 - <<'PY_URI'
+# Separate raw passwords avoid manual URI escaping on mobile.
+for db in HGO_STAGING_DB HGO_RESTORE_TEST_DB; do
+  password_var="${db}_PASSWORD"
+  url_var="${db}_URL"
+  if [[ -n "${!password_var:-}" ]]; then
+    updated_url=$(python3 - "$url_var" "$password_var" <<'PY_URI'
 import os
+import sys
 from urllib.parse import quote, urlsplit, urlunsplit
 
-url = urlsplit(os.environ["HGO_STAGING_DB_URL"])
-if not url.username or not url.hostname:
-    raise SystemExit("HGO_STAGING_DB_URL must contain the staging Session pooler URI.")
-password = quote(os.environ["HGO_STAGING_DB_PASSWORD"], safe="")
+url_var, password_var = sys.argv[1:]
+try:
+    url = urlsplit(os.environ.get(url_var, ""))
+    if not url.username or not url.hostname or url.port != 5432:
+        raise ValueError
+except ValueError:
+    raise SystemExit(f"{url_var} must contain the correct Session pooler URI.")
+
+password = quote(os.environ[password_var], safe="")
 print(urlunsplit(url._replace(netloc=f"{url.username}:{password}@{url.hostname}:{url.port}")))
 PY_URI
-  )
-  export HGO_STAGING_DB_URL
-  unset HGO_STAGING_DB_PASSWORD
-fi
+    )
+    export "$url_var=$updated_url"
+    unset "$password_var" updated_url
+  fi
+done
 
 python3 - <<'PY'
 import os
