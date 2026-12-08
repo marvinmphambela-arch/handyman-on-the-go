@@ -144,7 +144,7 @@ export default async function AccountPage() {
               const acceptedOffer = offers.find(offer => offer.status === "accepted");
               const bookedHandyman = acceptedOffer ? profilesByOffer.get(acceptedOffer.id) : undefined;
               const bookedHandymanName = bookedHandyman?.handyman_name?.trim();
-              const canChoose = job.status === "open" && !acceptedOffer;
+              const canChoose = job.status === "open" && !job.safety_review_pending && !acceptedOffer;
               return <article className="request-card customer-job-card" id={`job-${job.id}`} tabIndex={-1} key={job.id}>
                 <div className="customer-job-topline"><div className="eyebrow">{category ?? "Home service"}</div><StatusBadge status={visibleBookingStatus(job)} /></div>
                 <h3 className="customer-job-title">{job.title}</h3>
@@ -155,16 +155,16 @@ export default async function AccountPage() {
                 <JobRequirements job={job} />
                 <div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🏦"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : job.payment_method === "direct_eft" ? "Direct EFT" : "Payment method not recorded"}</span></div>
                 <p className="customer-job-location">{job.suburb ? job.suburb + ", " : ""}{job.city} · {job.urgency}</p>
-                {job.safety_review_pending && <p className="privacy-note">HGO will follow up through support.</p>}
+                {job.safety_review_pending && <p className="privacy-note">This booking is paused. Only HGO support can resume or cancel it while it is under review.</p>}
                 <details className="customer-job-details">
-                  <summary>View job details and actions</summary>
+                  <summary>{job.safety_review_pending ? "View booking details" : "View job details and actions"}</summary>
                   <div className="customer-job-detail-content">
                     <p>{job.description}</p>
                     <div className="section-heading"><div><h3>Compare offers ({offers.length})</h3></div></div>
                     {offers.length === 0 ? <p className="privacy-note">No offers yet. New offers will appear here when handymen respond.</p> :
                       <div className="job-list">{offers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={profilesByOffer.get(offer.id)}>
                         <div className="review-row"><small>OFFER STATUS</small><b className="capitalize">{offer.status}</b></div>
-                        {offer.status === "accepted" && <p className="success-note">This offer is accepted. Your booking is confirmed.</p>}
+                        {offer.status === "accepted" && !job.safety_review_pending && <p className="success-note">This offer is accepted. Your booking is confirmed.</p>}
                         {canChoose && (offer.status === "pending" || offer.status === "countered") && <div className="offer-decision-actions"><AcceptOfferButton offerId={offer.id} /><DeclineOfferButton offerId={offer.id} /></div>}
                       </CustomerOfferCard>)}</div>}
                     <div className="button-row customer-job-actions">
