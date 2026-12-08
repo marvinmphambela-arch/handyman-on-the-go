@@ -5,7 +5,7 @@ import CaseForm from "./case-form";
 import styles from "./support.module.css";
 
 const statuses = { open: "Open", awaiting_customer: "Awaiting your reply", resolved: "Resolved" };
-const categories = { booking: "Booking", payment: "Payment", payout: "Payout", account: "Account", other: "Other" };
+const categories = { booking: "Booking", payment: "Payment", payout: "Payout", account: "Account", other: "Other", safety: "Safety concern" };
 const pageSize = 25;
 
 function uuid(value: string | string[] | undefined) {
@@ -44,7 +44,8 @@ export default async function SupportPage({ searchParams }: {
   const admin = profile?.role === "admin";
   const home = admin ? "/admin" : profile?.role === "handyman" ? "/handyman" : "/account";
   const caseId = uuid(params.case);
-  const jobId = uuid(params.job);
+  const safetyJobId = profile?.role === "handyman" ? uuid(params.safety) : undefined;
+  const jobId = safetyJobId ?? uuid(params.job);
   const payoutId = jobId ? undefined : uuid(params.payout);
   const status = admin && params.status !== "all"
     ? (params.status === "resolved" || params.status === "awaiting_customer" ? params.status : "open")
@@ -102,14 +103,17 @@ export default async function SupportPage({ searchParams }: {
           <p className="form-hint"><time dateTime={message.created_at}>{timeLabel(message.created_at)}</time></p>
           <p className={styles.messageBody}>{message.body}</p>
         </article>)}</div>
-        {!messageError && <CaseForm key={selected.id} admin={admin} caseId={selected.id} />}
+        {!messageError && <CaseForm key={selected.id} admin={admin} caseId={selected.id}
+          activeSafetyReview={selected.category === "safety" && selected.status !== "resolved"}
+          closedSafetyReview={selected.category === "safety" && selected.status === "resolved"} />}
       </section>}
       {!caseId && <>
         {!admin && !queueError && <section className={`request-card ${styles.card}`}>
-          <h2>Get help</h2>
-          {jobId && <p className="form-hint">This case will be linked to the booking you opened it from.</p>}
+          <h2>{safetyJobId ? "Report a safety concern" : "Get help"}</h2>
+          {safetyJobId && <p className="privacy-note">Move somewhere safe before sending this report. If you’re in immediate danger, contact emergency services. Your report goes to HGO support and pauses the booking for review. The customer sees the booking status.</p>}
+          {jobId && !safetyJobId && <p className="form-hint">This case will be linked to the booking you opened it from.</p>}
           {payoutId && <p className="form-hint">This case will be linked to the selected payout.</p>}
-          <CaseForm admin={false} jobId={jobId} payoutId={payoutId} />
+          <CaseForm admin={false} jobId={jobId} payoutId={payoutId} safetyJobId={safetyJobId} />
         </section>}
         <section className={`request-card ${styles.card}`}>
           <h2>{admin ? "Cases" : "My cases"}</h2>

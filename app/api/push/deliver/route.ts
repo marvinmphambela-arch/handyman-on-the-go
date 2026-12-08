@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 // Lock-screen previews describe the event without exposing job titles,
 // addresses, offer amounts or customer-entered messages.
 const previews = new Map<string, { title: string; body: string }>([
+  ["booking_under_review", { title: "Booking under review", body: "Open HGO for the latest booking update." }],
   ["support_reply", { title: "HGO Support replied to your case", body: "Open your support case to read the reply." }],
   ["new_matching_job", { title: "New job near you", body: "A job matching your services is open. View the request to make an offer." }],
   ["handyman_offer_received", { title: "Handyman offer received", body: "You have an offer to review. Open the request for the price and arrival estimate." }],

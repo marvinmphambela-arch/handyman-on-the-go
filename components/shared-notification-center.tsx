@@ -20,6 +20,7 @@ type NotificationRow = {
 };
 
 const styles: Record<string, { icon: string; tone: string }> = {
+  booking_under_review: { icon: "ℹ️", tone: "muted" },
   support_reply: { icon: "💬", tone: "offer" },
   handyman_offer_received: { icon: "💬", tone: "offer" },
   new_matching_job: { icon: "🧰", tone: "success" },

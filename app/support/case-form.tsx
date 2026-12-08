@@ -4,11 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-export default function CaseForm({ jobId, payoutId, caseId, admin }: {
+export default function CaseForm({ jobId, payoutId, caseId, admin, safetyJobId, activeSafetyReview, closedSafetyReview }: {
   jobId?: string;
   payoutId?: string;
   caseId?: string;
   admin: boolean;
+  safetyJobId?: string;
+  activeSafetyReview?: boolean;
+  closedSafetyReview?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -21,27 +24,32 @@ export default function CaseForm({ jobId, payoutId, caseId, admin }: {
     const form = event.currentTarget;
     const values = new FormData(form);
     const body = String(values.get("body") ?? "").trim();
-    const resolve = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "resolve";
+    const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
+    if (action === "cancel-booking" && !window.confirm("Cancel this booking without recording travel compensation?")) return;
     setBusy(true);
     setError("");
 
     try {
       const supabase = createClient();
       if (caseId) {
-        const { error: replyError } = await supabase.rpc("reply_to_support_case", {
-          p_case_id: caseId, p_body: body, p_resolve: resolve
-        });
+        const { error: replyError } = action === "cancel-booking"
+          ? await supabase.rpc("cancel_booking_after_safety_review", { p_case_id: caseId, p_body: body })
+          : await supabase.rpc("reply_to_support_case", {
+            p_case_id: caseId, p_body: body, p_resolve: action === "resolve"
+          });
         if (replyError) throw replyError;
         form.reset();
         router.refresh();
       } else {
-        const { data, error: createError } = await supabase.rpc("create_support_case", {
-          p_category: String(values.get("category")),
-          p_subject: String(values.get("subject") ?? "").trim(),
-          p_body: body,
-          p_job_id: jobId ?? null,
-          p_payout_id: payoutId ?? null
-        });
+        const { data, error: createError } = safetyJobId
+          ? await supabase.rpc("report_booking_safety_concern", { p_job_id: safetyJobId, p_body: body })
+          : await supabase.rpc("create_support_case", {
+            p_category: String(values.get("category")),
+            p_subject: String(values.get("subject") ?? "").trim(),
+            p_body: body,
+            p_job_id: jobId ?? null,
+            p_payout_id: payoutId ?? null
+          });
         if (createError || typeof data !== "string") throw createError ?? new Error("Case reference unavailable");
         router.push(`/support?case=${encodeURIComponent(data)}`);
         router.refresh();
@@ -54,7 +62,7 @@ export default function CaseForm({ jobId, payoutId, caseId, admin }: {
   }
 
   return <form onSubmit={submit} className="form-step">
-    {!caseId && <>
+    {!caseId && !safetyJobId && <>
       <label className="field-label" htmlFor="support-category">What do you need help with?</label>
       <select id="support-category" name="category" className="choice-select" defaultValue={payoutId ? "payout" : jobId ? "booking" : "other"}>
         <option value="booking">Booking</option>
@@ -70,9 +78,11 @@ export default function CaseForm({ jobId, payoutId, caseId, admin }: {
     <textarea id="support-message" name="body" required maxLength={3000} rows={5} />
     <p className="form-hint">Keep passwords, banking details and one-time codes private.</p>
     {error && <p className="form-error" role="alert">{error}</p>}
+    {admin && activeSafetyReview && <p className="form-hint">Sending a reply keeps the booking paused. When the review is complete, you can resume the booking or cancel it without recording travel compensation. Handle any existing payment through the normal refund process.</p>}
     <div className="button-row">
-      <button type="submit" className="btn btn-orange" disabled={busy}>{busy ? "Saving…" : caseId ? "Send reply" : "Open support case"}</button>
-      {admin && caseId && <button type="submit" value="resolve" className="btn btn-outline-dark" disabled={busy}>Reply and resolve</button>}
+      <button type="submit" className="btn btn-orange" disabled={busy}>{busy ? "Saving…" : caseId ? "Send reply" : safetyJobId ? "Send safety report" : "Open support case"}</button>
+      {admin && caseId && !closedSafetyReview && <button type="submit" value="resolve" className="btn btn-outline-dark" disabled={busy}>{activeSafetyReview ? "Reply and resume booking" : "Reply and resolve"}</button>}
+      {admin && activeSafetyReview && <button type="submit" value="cancel-booking" className="btn btn-outline-dark" disabled={busy}>Reply and cancel booking</button>}
     </div>
   </form>;
 }
