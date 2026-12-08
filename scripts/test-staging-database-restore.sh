@@ -42,8 +42,8 @@ export GNUPGHOME="$scratch/gnupg"
 mkdir -m 700 "$GNUPGHOME"
 
 psql17() {
-  PGDATABASE="$1" docker run --rm -i --network host -e PGDATABASE -e PGSSLMODE postgres:17 \
-    psql -X -qAt -v ON_ERROR_STOP=1
+  HGO_PSQL_URL="$1" docker run --rm -i --network host -e HGO_PSQL_URL -e PGSSLMODE postgres:17 \
+    sh -c 'exec psql --dbname="$HGO_PSQL_URL" -X -qAt -v ON_ERROR_STOP=1'
 }
 
 connection_diagnostic() {
