@@ -152,6 +152,7 @@ export default async function AdminDashboard() {
         <div style={{ fontSize: 10, letterSpacing: "1.5px", fontWeight: 800, color: "#71839a", padding: "4px 10px 12px" }}>ADMIN MENU</div>
         <AdminSectionNav items={navItems} />
         <div className="button-row">
+          <Link href="/admin/revenue" className="btn btn-outline-dark">Revenue</Link>
           <Link href="/support" className="btn btn-outline-dark">Support queue</Link>
           {activeSafetyCases.error ? <p className="form-error" role="alert">Safety count unavailable.</p>
             : <Link href="/support?status=safety" className={(activeSafetyCases.count ?? 0) > 0 ? "support-safety-badge" : "btn btn-outline-dark"}>
