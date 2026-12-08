@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+python3 - <<'PY'
+import os
+from urllib.parse import parse_qs, urlsplit
+
+for name, project in (
+    ("HGO_STAGING_DB_URL", "phmrdfoemdouhznxziei"),
+    ("HGO_RESTORE_TEST_DB_URL", "jmfxarwfompnvcfmzpap"),
+):
+    raw = os.environ.get(name, "")
+    try:
+        url = urlsplit(raw)
+        host = url.hostname or ""
+        query = parse_qs(url.query, keep_blank_values=True)
+        valid = (
+            url.scheme in {"postgres", "postgresql"}
+            and url.username == f"postgres.{project}"
+            and host.endswith(".pooler.supabase.com")
+            and url.port == 5432
+            and url.path == "/postgres"
+            and url.password not in {None, "", "[YOUR-PASSWORD]"}
+            and not url.fragment
+            and query in ({}, {"sslmode": ["require"]}, {"sslmode": ["verify-full"]})
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        raise SystemExit(f"{name} must be the Session pooler URI for project {project}, with its password filled in.")
+
+if len(os.environ.get("HGO_BACKUP_PASSPHRASE", "")) < 24:
+    raise SystemExit("HGO_BACKUP_PASSPHRASE must be at least 24 characters.")
+PY
+
+export PGSSLMODE=require
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+mkdir "$scratch/export" "$scratch/restore"
+export GNUPGHOME="$scratch/gnupg"
+mkdir -m 700 "$GNUPGHOME"
+
+psql17() {
+  PGDATABASE="$1" docker run --rm -i --network host -e PGDATABASE -e PGSSLMODE postgres:17 \
+    psql -X -qAt -v ON_ERROR_STOP=1
+}
+
+cat > "$scratch/counts.sql" <<'SQL'
+select 'auth_users=' || count(*) from auth.users
+union all select 'bookings=' || count(*) from public.jobs
+union all select 'customer_payments=' || count(*) from public.customer_job_payments
+union all select 'payouts=' || count(*) from public.handyman_payout_requests
+union all select 'storage_metadata=' || count(*) from storage.objects
+order by 1;
+SQL
+
+read_counts() {
+  psql17 "$HGO_STAGING_DB_URL" < "$scratch/counts.sql" 2>"$scratch/psql.log"
+}
+
+if ! read_counts > "$scratch/export/counts.txt"; then
+  echo "::error::Could not read staging counts. Check the staging Session pooler secret."
+  exit 1
+fi
+
+dump() {
+  local file="$1"
+  shift
+  if ! PGSSLMODE=require npm exec --yes --package=supabase@2.67.1 -- supabase db dump \
+      --db-url "$HGO_STAGING_DB_URL" --file "$scratch/export/$file.sql" "$@" \
+      >"$scratch/dump.log" 2>&1; then
+    echo "::error::Supabase logical export failed at the $file step. Database output was kept out of the log."
+    exit 1
+  fi
+  echo "Exported $file."
+}
+
+dump roles --role-only
+dump schema
+dump data --data-only --use-copy --exclude storage.buckets_vectors --exclude storage.vector_indexes
+
+tar -czf "$scratch/backup.tar.gz" -C "$scratch/export" roles.sql schema.sql data.sql counts.txt
+gpg --batch --pinentry-mode loopback --passphrase-fd 3 \
+  --symmetric --cipher-algo AES256 --output "$scratch/backup.gpg" "$scratch/backup.tar.gz" \
+  3<<<"$HGO_BACKUP_PASSPHRASE" 2>"$scratch/gpg.log"
+mv "$scratch/backup.gpg" hgo-staging-backup.tar.gz.gpg
+echo "Encrypted logical backup created."
+
+gpg --batch --pinentry-mode loopback --passphrase-fd 3 --decrypt hgo-staging-backup.tar.gz.gpg \
+  3<<<"$HGO_BACKUP_PASSPHRASE" 2>"$scratch/gpg.log" | tar -xzf - -C "$scratch/restore"
+
+if ! read_counts > "$scratch/after.txt" || ! cmp -s "$scratch/after.txt" "$scratch/restore/counts.txt"; then
+  echo "::error::Could not confirm stable staging counts during export."
+  exit 1
+fi
+
+# The separate project must not already contain HGO tables.
+if ! target_empty=$(psql17 "$HGO_RESTORE_TEST_DB_URL" 2>"$scratch/psql.log" <<'SQL'
+select to_regclass('public.jobs') is null
+   and to_regclass('public.handyman_payout_requests') is null
+   and not exists (select 1 from auth.users);
+SQL
+); then
+  echo "::error::Could not connect to HGO Restore Test. Check the restore-test Session pooler secret."
+  exit 1
+fi
+if [[ "$target_empty" != t ]]; then
+  echo "::error::HGO Restore Test already contains HGO tables or auth users."
+  exit 1
+fi
+
+# Test the backup in one session and roll back the restored schema and data.
+# Hold the target's existing Storage objects out of the way inside that transaction.
+if ! {
+  printf '%s\n' 'BEGIN;' 'SET session_replication_role = replica;'
+  printf '%s\n' 'DELETE FROM storage.objects;' 'DELETE FROM storage.buckets;'
+  cat "$scratch/restore/roles.sql" "$scratch/restore/schema.sql" "$scratch/restore/data.sql"
+  cat "$scratch/counts.sql"
+  printf '%s\n' 'ROLLBACK;'
+} | psql17 "$HGO_RESTORE_TEST_DB_URL" >"$scratch/restored.txt" 2>"$scratch/restore.log"; then
+  echo "::error::Restore SQL failed and the transaction was not committed. Database output was kept out of the log."
+  exit 1
+fi
+
+if ! grep -E '^(auth_users|bookings|customer_payments|payouts|storage_metadata)=[0-9]+$' \
+    "$scratch/restored.txt" > "$scratch/restored-counts.txt" ||
+    ! cmp -s "$scratch/restore/counts.txt" "$scratch/restored-counts.txt"; then
+  echo "::error::Restored counts did not match the export baseline."
+  exit 1
+fi
+cat "$scratch/restored-counts.txt"
+echo "Counts matched. The test restore was rolled back."

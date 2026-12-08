@@ -1,0 +1,38 @@
+name: HGO staging database backup and restore test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hgo-staging-database-restore
+  cancel-in-progress: false
+
+jobs:
+  restore-test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Export, encrypt and verify a rollback-only restore
+        env:
+          HGO_STAGING_DB_URL: ${{ secrets.HGO_STAGING_DB_URL }}
+          HGO_RESTORE_TEST_DB_URL: ${{ secrets.HGO_RESTORE_TEST_DB_URL }}
+          HGO_BACKUP_PASSPHRASE: ${{ secrets.HGO_BACKUP_PASSPHRASE }}
+        run: bash scripts/test-staging-database-restore.sh
+      - name: Save the encrypted backup
+        if: ${{ !cancelled() && hashFiles('hgo-staging-backup.tar.gz.gpg') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: hgo-staging-encrypted-db-backup
+          path: hgo-staging-backup.tar.gz.gpg
+          if-no-files-found: error
+          retention-days: 7
