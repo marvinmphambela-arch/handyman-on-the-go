@@ -1012,3 +1012,113 @@ a.support-safety-badge {
 a.support-safety-badge:hover {
   background: #f9d6d1;
 }
+
+/* Customer request and offer surfaces */
+.modern-request {
+  background: #f4f6f9;
+}
+.modern-request .request-shell {
+  padding-bottom: 48px;
+}
+.modern-request .request-heading {
+  padding: clamp(20px, 5vw, 36px);
+  color: #fff;
+  background: #10283d;
+  border-radius: 18px;
+}
+.modern-request .request-heading h1 {
+  margin: 0 0 8px;
+  color: inherit;
+}
+.modern-request .request-heading p {
+  margin: 0 auto;
+  color: #e2e9f0;
+}
+.modern-request .request-card {
+  padding: clamp(16px, 4vw, 30px);
+  border: 1px solid #dce4ec;
+  border-radius: 18px;
+}
+.modern-request .progress-step.active span {
+  background: #10283d;
+  color: #fff;
+}
+.modern-live-request .job-radar-card {
+  background: #10283d;
+}
+.live-request-location,
+.live-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-block: 16px;
+}
+.live-request-location {
+  flex-direction: column;
+  padding: 14px 16px;
+  background: #f4f6f9;
+  border: 1px solid #dce4ec;
+  border-radius: 12px;
+}
+.customer-offer.review-summary {
+  background: #fff;
+  border: 1px solid #d7e0e9;
+  border-radius: 14px;
+  padding: clamp(14px, 3vw, 22px);
+}
+.customer-offer-provider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.customer-offer-provider h4 {
+  margin: 0;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.customer-offer-verified {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: #305e4c;
+  font-size: 13px;
+}
+.customer-offer-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 14px 0 0;
+  padding: 12px;
+  gap: 12px;
+  background: #f4f6f9;
+  border-radius: 10px;
+}
+.customer-offer-metrics dt {
+  font-size: 12px;
+  color: #45586a;
+}
+.customer-offer-metrics dd {
+  margin: 4px 0 0;
+  font-size: clamp(15px, 2vw, 21px);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.customer-offer .offer-decision-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+.customer-offer .btn,
+.live-request-actions .btn {
+  min-height: 46px;
+  padding-inline: 12px;
+}
+.customer-offer .offer-decision-actions .btn {
+  width: 100%;
+}
+.live-request-actions .btn-outline-dark,
+.customer-job-actions .btn-outline-dark {
+  background-color: #fff;
+}

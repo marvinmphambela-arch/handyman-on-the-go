@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Camera, Check, MapPin, Paperclip, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, MapPin, Paperclip } from "lucide-react";
 import { businessWorkspaceEnabled } from "@/lib/business-workspace";
 import { createClient } from "@/lib/supabase/client";
 import JobRequirements from "@/components/job-requirements";
@@ -309,14 +309,14 @@ export default function NewRequestPage() {
     }
   }
 
-  return <main className="request-page">
-    <header className="request-nav"><div className="container request-nav-inner"><Link className="brand" href="/"><span className="brand-mark"><Wrench size={21}/></span><span>handyman<span className="brand-accent">onthego</span></span></Link><Link href="/" className="back-link"><ArrowLeft size={15}/> Back to home</Link></div></header>
+  return <main className="request-page modern-request">
+    <header className="request-nav"><div className="container request-nav-inner"><Link className="brand" href="/"><span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link><Link href="/" className="back-link"><ArrowLeft size={15}/> Back to home</Link></div></header>
     <div className="container request-shell">
-      {!savedJobId && <div className="request-heading"><div className="eyebrow">CUSTOMER REQUEST</div><h1>Tell us what needs fixing.</h1><p>Share a few details so nearby professionals can understand the job and make you an offer.</p></div>}
+      {!savedJobId && <div className="request-heading"><h1>Post a job</h1><p>Share a few details so nearby professionals can understand the job and make you an offer.</p></div>}
       {!savedJobId && <div className="progress-track">{steps.map((label, index) => <div className={index <= step ? "progress-step active" : "progress-step"} key={label}><span>{index < step ? <Check size={14}/> : index + 1}</span><small>{label}</small></div>)}</div>}
       {savedJobId ? <LiveJobSearch jobId={savedJobId} title={title} location={[suburb, city].filter(Boolean).join(", ")} photoWarning={photoUploadWarning} /> :
       <section className="request-card">
-        {step === 0 && <div className="form-step"><div className="step-kicker">STEP 1 OF 3</div><h2>What kind of help do you need?</h2><p className="form-hint">Choose the closest service and describe the work.</p>
+        {step === 0 && <div className="form-step"><h2>What kind of help do you need?</h2><p className="form-hint">Choose the closest service and describe the work.</p>
           <label className="field-label" htmlFor="site-type">Where is the work?</label>
           <select id="site-type" className="choice-select" value={siteType}
             onChange={event => {
@@ -380,7 +380,7 @@ export default function NewRequestPage() {
             </ul>}
           </div>
         </div>}
-        {step === 1 && <div className="form-step"><div className="step-kicker">STEP 2 OF 3</div><h2>Where is the job?</h2><p className="form-hint">Enter the location where the work is needed.</p>
+        {step === 1 && <div className="form-step"><h2>Where is the job?</h2><p className="form-hint">Enter the location where the work is needed.</p>
           <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>Select an address, then check or add the building number.</small></span></div>
           {businessId && businessSites.length > 0 && <div>
             <label className="field-label" htmlFor="saved-business-site">Saved site</label>
@@ -416,7 +416,7 @@ export default function NewRequestPage() {
           <p className="form-hint">Only the selected handyman can see these instructions after you accept an offer.</p>
           <div className="privacy-note">Your exact address is private. The app saves map coordinates separately so it can calculate which handymen are within range.</div>
         </div>}
-        {step === 2 && <div className="form-step"><div className="step-kicker">STEP 3 OF 3</div><h2>Review your request.</h2><p className="form-hint">Check the details before saving your request.</p>
+        {step === 2 && <div className="form-step"><h2>Review your request.</h2><p className="form-hint">Check the details before saving your request.</p>
           <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />
           <div className="review-summary"><div className="review-row"><small>SERVICE</small><b>{service}</b></div><div className="review-row"><small>JOB</small><b>{title}</b><p>{description}</p></div><div className="review-row"><small>URGENCY</small><b className="capitalize">{urgency}</b></div><div className="review-row"><small>LOCATION</small><b>{suburb}, {city}</b><p>{address}</p></div><div className="review-row"><small>PHOTOS</small><b>{photos.length ? photos.map((file) => file.name).join(", ") : "No photos added"}</b></div></div>
           <JobRequirements job={serviceDetails} />
@@ -439,7 +439,6 @@ export default function NewRequestPage() {
         {error && <div className="form-error" role="alert">{error}{error.startsWith("Please sign in") && <> <Link href="/login">Sign in here</Link>.</>}</div>}
         <div className="form-actions">{step > 0 && <button className="btn btn-outline-dark" type="button" disabled={saving} onClick={() => {setError("");setStep((current) => current - 1);}}>Back</button>}{step < 2 ? <button className="btn btn-orange" type="button" disabled={preparingPhoto} onClick={next}>Continue <ArrowRight size={16}/></button> : <button className="btn btn-orange" type="button" disabled={saving} onClick={submitRequest}>{saving ? "Saving..." : "Submit job request"} <Check size={16}/></button>}</div>
       </section>}
-      <p className="request-footnote">Handyman on the Go · Your Home. Your Choice. Your Handyman.</p>
     </div>
   </main>;
 }

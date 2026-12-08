@@ -76,7 +76,7 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning }: 
     : !search ? "Checking for nearby handymen"
     : search.matched_at_posting ? "Waiting for offers" : "No nearby matches yet";
 
-  return <section className="request-card" aria-labelledby="live-search-heading">
+  return <section className="request-card modern-live-request" aria-labelledby="live-search-heading">
     <div className={`job-radar-card ${offers.length && !isClosed ? "has-opportunities" : ""} ${isClosed || unavailable ? "is-paused" : ""}`}>
       <div className="job-radar-copy" role="status">
         <h2 id="live-search-heading">{heading}</h2>
@@ -89,16 +89,19 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning }: 
       </div>
       <JobRadarVisual />
     </div>
-    <p><strong>{title}</strong> · {location}</p>
+    <div className="live-request-location"><strong>{title}</strong><span>{location}</span></div>
     {photoWarning && <p className="form-error" role="alert">{photoWarning}</p>}
     {!isClosed && offers.length > 0 && <div className="job-list">
+      <h3>Compare offers ({offers.length})</h3>
       {offers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={offer}>
         <AcceptOfferButton offerId={offer.id} disabled={unavailable} />
       </CustomerOfferCard>)}
     </div>}
     {cancelled && <p>No cancellation fee applies.</p>}
     {!isClosed && <p className="form-hint">You can leave this screen and check the request in your account.</p>}
+    <div className="live-request-actions">
     {!isClosed && <CancelOpenRequestButton jobId={jobId} onCancelled={() => setCancelled(true)} />}
-    <Link href={`/account#job-${jobId}`} className="btn btn-dark">View request in my account</Link>
+    <Link href={`/account#job-${jobId}`} className="btn btn-navy">View request in my account</Link>
+    </div>
   </section>;
 }
