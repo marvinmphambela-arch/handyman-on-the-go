@@ -46,6 +46,23 @@ psql17() {
     psql -X -qAt -v ON_ERROR_STOP=1
 }
 
+connection_diagnostic() {
+  local log="$1"
+  if grep -Eqi 'password authentication failed|no password supplied|SASL authentication failed' "$log"; then
+    echo "::error::PostgreSQL rejected the database credentials."
+  elif grep -Eqi 'Tenant or user not found' "$log"; then
+    echo "::error::The Supabase pooler did not recognize the selected project or user."
+  elif grep -Eqi 'could not translate host|could not connect|connection timed out|connection refused|network is unreachable' "$log"; then
+    echo "::error::The runner could not reach the database pooler."
+  elif grep -Eqi 'relation .* does not exist|permission denied for (table|schema)' "$log"; then
+    echo "::error::The connection opened but an expected table could not be queried."
+  elif grep -Eqi 'docker:|error response from daemon|pull access denied' "$log"; then
+    echo "::error::The runner could not start the PostgreSQL client container."
+  else
+    echo "::error::PostgreSQL returned an unclassified connection or query error."
+  fi
+}
+
 cat > "$scratch/counts.sql" <<'SQL'
 select 'auth_users=' || count(*) from auth.users
 union all select 'bookings=' || count(*) from public.jobs
@@ -60,7 +77,8 @@ read_counts() {
 }
 
 if ! read_counts > "$scratch/export/counts.txt"; then
-  echo "::error::Could not read staging counts. Check the staging Session pooler secret."
+  echo "::error::Could not read staging counts."
+  connection_diagnostic "$scratch/psql.log"
   exit 1
 fi
 
@@ -102,7 +120,8 @@ select to_regclass('public.jobs') is null
    and not exists (select 1 from auth.users);
 SQL
 ); then
-  echo "::error::Could not connect to HGO Restore Test. Check the restore-test Session pooler secret."
+  echo "::error::Could not connect to HGO Restore Test."
+  connection_diagnostic "$scratch/psql.log"
   exit 1
 fi
 if [[ "$target_empty" != t ]]; then
