@@ -83,6 +83,11 @@ export default function NewRequestPage() {
   const address = [houseNumber.trim(), addressWithoutNumber].filter(Boolean).join(" ");
   const [addressQuery, setAddressQuery] = useState("");
   const [addressSuggestions, setAddressSuggestions] = useState<Array<{ label: string; addressWithoutNumber: string; houseNumber: string; suburb: string; city: string; latitude: number; longitude: number }>>([]);
+  const [addressLookupFailed, setAddressLookupFailed] = useState(false);
+  const [addressRetry, setAddressRetry] = useState(0);
+  const [manualAddress, setManualAddress] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
   const [addressSearching, setAddressSearching] = useState(false);
   const [addressSelected, setAddressSelected] = useState(false);
   const [jobLatitude, setJobLatitude] = useState<number | null>(null);
@@ -119,6 +124,7 @@ export default function NewRequestPage() {
     setSelectedSiteId(id);
     setAddressSearching(false);
     setAddressSuggestions([]);
+    setManualAddress(false);
     setHouseNumber("");
     setAddressWithoutNumber(site?.street_address ?? "");
     setAddressQuery(site?.street_address ?? "");
@@ -131,10 +137,17 @@ export default function NewRequestPage() {
   }
 
   useEffect(() => {
-    if (addressQuery.trim().length < 3 || addressSelected) { setAddressSuggestions([]); return; }
+    if (addressQuery.trim().length < 3 || addressSelected || manualAddress) { setAddressSuggestions([]); return; }
     const controller = new AbortController();
+    let deadline: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(async () => {
       setAddressSearching(true);
+      setAddressLookupFailed(false);
+      deadline = setTimeout(() => {
+        setAddressLookupFailed(true);
+        setAddressSearching(false);
+        controller.abort();
+      }, 8000);
       try {
         const { number: typedNumber, streetQuery } = splitAddressSearch(addressQuery);
         async function search(query: string) {
@@ -167,23 +180,63 @@ export default function NewRequestPage() {
         }).filter((item: { label: string }) => item.label);
         if (!controller.signal.aborted) setAddressSuggestions(results);
       } catch (err) {
-        if (!controller.signal.aborted) setAddressSuggestions([]);
+        if (!controller.signal.aborted) {
+          setAddressSuggestions([]);
+          setAddressLookupFailed(true);
+        }
       } finally {
+        clearTimeout(deadline);
         if (!controller.signal.aborted) setAddressSearching(false);
       }
     }, 450);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [addressQuery, addressSelected]);
+    return () => { clearTimeout(timer); clearTimeout(deadline); controller.abort(); };
+  }, [addressQuery, addressSelected, addressRetry, manualAddress]);
+
+  function enterAddressManually() {
+    const { number, streetQuery } = splitAddressSearch(addressQuery);
+    setHouseNumber(number);
+    setAddressWithoutNumber(streetQuery);
+    setSuburb("");
+    setCity("");
+    setJobLatitude(null);
+    setJobLongitude(null);
+    setAddressSearching(false);
+    setLocationError("");
+    setManualAddress(true);
+  }
+
+  function locateManualAddress() {
+    setLocationError("");
+    if (!navigator.geolocation) {
+      setLocationError("Location access is unavailable on this device. Try address search again.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      setLocating(false);
+      if (coords.latitude < -27.5 || coords.latitude > -25 || coords.longitude < 27 || coords.longitude > 29.5) {
+        setLocationError("Your current location is outside the search area. Use address search for a Gauteng job.");
+        return;
+      }
+      setJobLatitude(coords.latitude);
+      setJobLongitude(coords.longitude);
+    }, () => {
+      setLocating(false);
+      setLocationError("Your location could not be obtained. Allow location access and try again.");
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+  }
+
+  const locationReady = addressSelected || (manualAddress && jobLatitude !== null && jobLongitude !== null);
 
   const canContinue = useMemo(() => {
     if (step === 0) return title.trim().length >= 5 && description.trim().length >= 20 && validCrewSize;
-    if (step === 1) return suburb.trim().length > 1 && city.trim().length > 1 && address.trim().length > 4 && addressSelected;
+    if (step === 1) return suburb.trim().length > 1 && city.trim().length > 1 && address.trim().length > 4 && locationReady;
     return true;
-  }, [step, title, description, suburb, city, address, addressSelected, validCrewSize]);
+  }, [step, title, description, suburb, city, address, locationReady, validCrewSize]);
 
   function next() {
     if (!canContinue) {
-      setError(step === 0 ? (validCrewSize ? "Add a job title and a description of at least 20 characters." : "Enter a whole crew size of at least one.") : "Please search for an address and select one of the suggestions.");
+      setError(step === 0 ? (validCrewSize ? "Add a job title and a description of at least 20 characters." : "Enter a whole crew size of at least one.") : "Select an address suggestion, or enter the address and confirm the job location.");
       return;
     }
     setError("");
@@ -381,15 +434,16 @@ export default function NewRequestPage() {
           </div>
         </div>}
         {step === 1 && <div className="form-step"><h2>Where is the job?</h2><p className="form-hint">Enter the location where the work is needed.</p>
-          <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>Select an address, then check or add the building number.</small></span></div>
+          <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>{manualAddress ? "Enter the full address and confirm the job location." : "Select an address, then check or add the building number."}</small></span></div>
           {businessId && businessSites.length > 0 && <div>
             <label className="field-label" htmlFor="saved-business-site">Saved site</label>
-            <select id="saved-business-site" className="choice-select" value={selectedSiteId}
+            <select id="saved-business-site" className="choice-select" value={selectedSiteId} disabled={locating}
               onChange={event => chooseBusinessSite(event.target.value)}>
               <option value="">Search for a new address</option>
               {businessSites.map(site => <option key={site.id} value={site.id}>{site.label}</option>)}
             </select>
           </div>}
+          {!manualAddress && <>
           <label className="field-label" htmlFor="address-search">Search for the job address</label>
           <input id="address-search" value={addressSelected ? address : addressQuery} onChange={(e) => { setAddressQuery(e.target.value); setSelectedSiteId(""); setAddressSelected(false); setAddressWithoutNumber(""); setHouseNumber(""); setAddressSearching(false); setJobLatitude(null); setJobLongitude(null); setAddressSuggestions([]); }} placeholder="Start typing a street, suburb or building..." autoComplete="off"/>
           {addressSearching && <p className="form-hint">Searching addresses…</p>}
@@ -400,10 +454,40 @@ export default function NewRequestPage() {
               onChange={event => setHouseNumber(event.target.value)} />
             <p className="privacy-note">Address to save: {address}</p>
           </div>}
-          {!addressSelected && addressQuery.trim().length >= 3 && !addressSearching && addressSuggestions.length === 0 && <p className="form-hint">No suggestions found. Try a nearby street or suburb name.</p>}
-          <div className="selected-location-fields"><label className="field-label" htmlFor="suburb">Suburb or area (from selected address)</label><input id="suburb" value={suburb} readOnly/><label className="field-label" htmlFor="city">City or town (from selected address)</label><input id="city" value={city} readOnly/></div>
-          {addressSelected && <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />}
-          {businessId && addressSelected && !selectedSiteId && jobLatitude !== null && jobLongitude !== null && <div>
+          {!addressSelected && addressLookupFailed && <p className="form-hint" role="status">Address search is temporarily unavailable.</p>}
+          {!addressSelected && !addressLookupFailed && addressQuery.trim().length >= 3 && !addressSearching && addressSuggestions.length === 0 && <p className="form-hint">No suggestions found. Try a street and suburb.</p>}
+          {!addressSelected && <div className="button-row">
+            {addressLookupFailed && <button type="button" className="btn btn-outline-dark" onClick={() => setAddressRetry(value => value + 1)}>Retry search</button>}
+            <button type="button" className="btn btn-outline-dark" onClick={enterAddressManually}>Enter address manually</button>
+          </div>}
+          </>}
+          {manualAddress && <>
+            <label className="field-label" htmlFor="manual-street">Street or building name</label>
+            <input id="manual-street" value={addressWithoutNumber} onChange={event => setAddressWithoutNumber(event.target.value)} />
+            <label className="field-label" htmlFor="manual-number">House or building number (if applicable)</label>
+            <input id="manual-number" value={houseNumber} maxLength={30} onChange={event => setHouseNumber(event.target.value)} />
+          </>}
+          <div className="selected-location-fields">
+            <label className="field-label" htmlFor="suburb">Suburb or area</label><input id="suburb" value={suburb} readOnly={!manualAddress} onChange={event => setSuburb(event.target.value)} />
+            <label className="field-label" htmlFor="city">City or town</label><input id="city" value={city} readOnly={!manualAddress} onChange={event => setCity(event.target.value)} />
+          </div>
+          {manualAddress && <>
+            <p className="form-hint">Use your current location only if you are at the job address. We use it to find nearby handymen.</p>
+            {jobLatitude !== null && <p className="success-note" role="status">Job location captured.</p>}
+            {locationError && <p className="form-error" role="alert">{locationError}</p>}
+            <div className="button-row">
+              <button type="button" className="btn btn-navy" disabled={locating} onClick={locateManualAddress}>{locating ? "Getting location…" : "Use my current location"}</button>
+              <button type="button" className="btn btn-outline-dark" disabled={locating} onClick={() => {
+                setAddressQuery(address);
+                setManualAddress(false);
+                setAddressLookupFailed(false);
+                setJobLatitude(null);
+                setJobLongitude(null);
+              }}>Back to address search</button>
+            </div>
+          </>}
+          {locationReady && <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />}
+          {businessId && locationReady && !selectedSiteId && jobLatitude !== null && jobLongitude !== null && <div>
             <label className="field-label" htmlFor="save-site-as">Save this site as (optional)</label>
             <input id="save-site-as" maxLength={80} value={saveSiteAs} placeholder="e.g. Sandton branch"
               onChange={event => setSaveSiteAs(event.target.value)} />
