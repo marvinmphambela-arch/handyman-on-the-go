@@ -103,42 +103,46 @@ read_counts() {
   psql17 "$HGO_STAGING_DB_URL" < "$scratch/counts.sql" 2>"$scratch/psql.log"
 }
 
-if ! read_counts > "$scratch/export/counts.txt"; then
-  echo "::error::Could not read staging counts."
-  connection_diagnostic "$scratch/psql.log"
-  exit 1
-fi
-
-dump() {
-  local file="$1"
-  shift
-  if ! PGSSLMODE=require npm exec --yes --package=supabase@2.67.1 -- supabase db dump \
-      --db-url "$HGO_STAGING_DB_URL" --file "$scratch/export/$file.sql" "$@" \
-      >"$scratch/dump.log" 2>&1; then
-    echo "::error::Supabase logical export failed at the $file step. Database output was kept out of the log."
+if [[ ! -f hgo-staging-backup.tar.gz.gpg ]]; then
+  if ! read_counts > "$scratch/export/counts.txt"; then
+    echo "::error::Could not read staging counts."
+    connection_diagnostic "$scratch/psql.log"
     exit 1
   fi
-  echo "Exported $file."
-}
 
-dump roles --role-only
-dump schema
-dump data --data-only --use-copy --exclude storage.buckets_vectors --exclude storage.vector_indexes
+  dump() {
+    local file="$1"
+    shift
+    if ! PGSSLMODE=require npm exec --yes --package=supabase@2.67.1 -- supabase db dump \
+        --db-url "$HGO_STAGING_DB_URL" --file "$scratch/export/$file.sql" "$@" \
+        >"$scratch/dump.log" 2>&1; then
+      echo "::error::Supabase logical export failed at the $file step. Database output was kept out of the log."
+      exit 1
+    fi
+    echo "Exported $file."
+  }
 
-tar -czf "$scratch/backup.tar.gz" -C "$scratch/export" roles.sql schema.sql data.sql counts.txt
-gpg --batch --pinentry-mode loopback --passphrase-fd 3 \
-  --symmetric --cipher-algo AES256 --output "$scratch/backup.gpg" "$scratch/backup.tar.gz" \
-  3<<<"$HGO_BACKUP_PASSPHRASE" 2>"$scratch/gpg.log"
-mv "$scratch/backup.gpg" hgo-staging-backup.tar.gz.gpg
-echo "Encrypted logical backup created."
+  dump roles --role-only
+  dump schema
+  dump data --data-only --use-copy --exclude storage.buckets_vectors --exclude storage.vector_indexes
+
+  if ! read_counts > "$scratch/after.txt" || ! cmp -s "$scratch/after.txt" "$scratch/export/counts.txt"; then
+    echo "::error::Could not confirm stable staging counts during export."
+    exit 1
+  fi
+
+  tar -czf "$scratch/backup.tar.gz" -C "$scratch/export" roles.sql schema.sql data.sql counts.txt
+  gpg --batch --pinentry-mode loopback --passphrase-fd 3 \
+    --symmetric --cipher-algo AES256 --output "$scratch/backup.gpg" "$scratch/backup.tar.gz" \
+    3<<<"$HGO_BACKUP_PASSPHRASE" 2>"$scratch/gpg.log"
+  mv "$scratch/backup.gpg" hgo-staging-backup.tar.gz.gpg
+  echo "Encrypted logical backup created."
+else
+  echo "Using the encrypted backup from the selected workflow run."
+fi
 
 gpg --batch --pinentry-mode loopback --passphrase-fd 3 --decrypt hgo-staging-backup.tar.gz.gpg \
   3<<<"$HGO_BACKUP_PASSPHRASE" 2>"$scratch/gpg.log" | tar -xzf - -C "$scratch/restore"
-
-if ! read_counts > "$scratch/after.txt" || ! cmp -s "$scratch/after.txt" "$scratch/restore/counts.txt"; then
-  echo "::error::Could not confirm stable staging counts during export."
-  exit 1
-fi
 
 # The separate project must not already contain HGO tables.
 if ! target_empty=$(psql17 "$HGO_RESTORE_TEST_DB_URL" 2>"$scratch/psql.log" <<'SQL'
@@ -156,32 +160,13 @@ if [[ "$target_empty" != t ]]; then
   exit 1
 fi
 
-# Managed roles may already exist on the test project.
-# Only make the archived CREATE ROLE statements conditional during replay.
-python3 - "$scratch/restore/roles.sql" > "$scratch/restore/replay-roles.sql" <<'PY_ROLES'
-import re
-import sys
-
-with open(sys.argv[1]) as roles:
-    for line in roles:
-        match = re.fullmatch(r'CREATE ROLE "((?:[^"]|"")+)";\n?', line)
-        if match:
-            role = match.group(1).replace('""', '"')
-            literal = "'" + role.replace("'", "''") + "'"
-            print(f"SELECT pg_catalog.format('CREATE ROLE %I', {literal}) "
-                  f"WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = {literal})")
-            print(r"\gexec")
-        else:
-            print(line, end="")
-PY_ROLES
-
+# The managed destination supplies the roles used by HGO. The role export
+# stays in the archive for recovery environments where role replay is permitted.
 # Test the backup in one session and roll back the restored schema and data.
 # Hold the target's existing Storage objects out of the way inside that transaction.
 if ! {
   printf '%s\n' '\echo restore_phase=prepare' 'BEGIN;' 'SET session_replication_role = replica;'
   printf '%s\n' '\echo restore_phase=storage' 'DELETE FROM storage.objects;' 'DELETE FROM storage.buckets;'
-  printf '\n\\echo restore_phase=roles\n'
-  cat "$scratch/restore/replay-roles.sql"
   printf '\n\\echo restore_phase=schema\n'
   cat "$scratch/restore/schema.sql"
   printf '\n\\echo restore_phase=data\n'

@@ -2,9 +2,14 @@ name: HGO staging database backup and restore test
 
 on:
   workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: "Existing run ID to test its encrypted backup (optional)"
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: hgo-staging-database-restore
@@ -22,6 +27,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Retrieve an existing encrypted backup
+        if: inputs.backup_run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+        run: |
+          [[ "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]]
+          gh run download "$BACKUP_RUN_ID" --repo "$GITHUB_REPOSITORY" --name hgo-staging-encrypted-db-backup
       - name: Export, encrypt and verify a rollback-only restore
         env:
           HGO_STAGING_DB_PASSWORD: ${{ secrets.HGO_STAGING_DB_PASSWORD }}
@@ -31,7 +44,7 @@ jobs:
           HGO_BACKUP_PASSPHRASE: ${{ secrets.HGO_BACKUP_PASSPHRASE }}
         run: bash scripts/test-staging-database-restore.sh
       - name: Save the encrypted backup
-        if: ${{ !cancelled() && hashFiles('hgo-staging-backup.tar.gz.gpg') != '' }}
+        if: ${{ !cancelled() && inputs.backup_run_id == '' && hashFiles('hgo-staging-backup.tar.gz.gpg') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: hgo-staging-encrypted-db-backup
