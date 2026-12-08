@@ -70,7 +70,7 @@ mkdir -m 700 "$GNUPGHOME"
 
 psql17() {
   HGO_PSQL_URL="$1" docker run --rm -i --network host -e HGO_PSQL_URL -e PGSSLMODE postgres:17 \
-    sh -c 'exec psql --dbname="$HGO_PSQL_URL" -X -qAt -v ON_ERROR_STOP=1'
+    sh -c 'exec psql --dbname="$HGO_PSQL_URL" -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose'
 }
 
 connection_diagnostic() {
@@ -159,13 +159,19 @@ fi
 # Test the backup in one session and roll back the restored schema and data.
 # Hold the target's existing Storage objects out of the way inside that transaction.
 if ! {
-  printf '%s\n' 'BEGIN;' 'SET session_replication_role = replica;'
-  printf '%s\n' 'DELETE FROM storage.objects;' 'DELETE FROM storage.buckets;'
-  cat "$scratch/restore/roles.sql" "$scratch/restore/schema.sql" "$scratch/restore/data.sql"
+  printf '%s\n' '\echo restore_phase=prepare' 'BEGIN;' 'SET session_replication_role = replica;'
+  printf '%s\n' '\echo restore_phase=storage' 'DELETE FROM storage.objects;' 'DELETE FROM storage.buckets;'
+  for phase in roles schema data; do
+    printf '\n\\echo restore_phase=%s\n' "$phase"
+    cat "$scratch/restore/$phase.sql"
+  done
+  printf '%s\n' '\echo restore_phase=counts'
   cat "$scratch/counts.sql"
   printf '%s\n' 'ROLLBACK;'
 } | psql17 "$HGO_RESTORE_TEST_DB_URL" >"$scratch/restored.txt" 2>"$scratch/restore.log"; then
-  echo "::error::Restore SQL failed and the transaction was not committed. Database output was kept out of the log."
+  phase=$(grep -E '^restore_phase=(prepare|storage|roles|schema|data|counts)$' "$scratch/restored.txt" | tail -1 || true)
+  sqlstate=$(sed -nE 's/^ERROR: +([0-9A-Z]{5}):.*/\1/p' "$scratch/restore.log" | head -1)
+  echo "::error::Restore SQL failed and rolled back. ${phase:-restore_phase=unknown}, SQLSTATE=${sqlstate:-unknown}."
   exit 1
 fi
 
