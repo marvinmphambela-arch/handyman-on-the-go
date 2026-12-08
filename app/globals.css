@@ -904,3 +904,75 @@ select:disabled { opacity: .65; cursor: not-allowed; }
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
+
+.handyman-photo-thumbnail {
+  display: inline-grid;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #edf3f7;
+  color: #37556a;
+}
+
+.handyman-photo-thumbnail img {
+  object-fit: cover;
+}
+
+.handyman-photo-trigger {
+  display: grid;
+  flex: 0 0 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.handyman-photo-trigger:focus-visible,
+.handyman-photo-close:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.handyman-photo-dialog {
+  max-width: calc(100% - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--navy);
+}
+
+.handyman-photo-dialog::backdrop {
+  background: rgb(11 30 44 / 75%);
+}
+
+.handyman-photo-content {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px;
+}
+
+.handyman-photo-close {
+  display: grid;
+  justify-self: end;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--navy);
+  cursor: pointer;
+}
+
+.handyman-photo-content img {
+  display: block;
+  max-width: min(100%, 540px);
+  max-height: 70dvh;
+  object-fit: contain;
+}

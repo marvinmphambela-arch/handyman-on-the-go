@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { UserRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { UserRound, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 export const handymanPhotoBucket = "handyman-profile-photos";
 
-export default function HandymanProfilePhoto({ path, onPhotoLoaded }: {
+export default function HandymanProfilePhoto({ path, onPhotoLoaded, preview = false }: {
   path?: string | null;
+  preview?: boolean;
   onPhotoLoaded?: (loaded: boolean) => void;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -29,14 +31,28 @@ export default function HandymanProfilePhoto({ path, onPhotoLoaded }: {
     };
   }, [path, onPhotoLoaded]);
 
-  return <span aria-hidden="true" style={{
-    display: "inline-grid", placeItems: "center", flex: "0 0 52px", width: 52, height: 52,
-    borderRadius: "50%", overflow: "hidden", background: "#edf3f7", color: "#37556a"
-  }}>
+  const thumbnail = <span className="handyman-photo-thumbnail" aria-hidden="true">
     {imageUrl
-      // Private photos are loaded as local object URLs.
       // eslint-disable-next-line @next/next/no-img-element
-      ? <img src={imageUrl} alt="" width={52} height={52} style={{ objectFit: "cover" }} onError={() => setImageUrl(null)} />
+      ? <img src={imageUrl} alt="" width={52} height={52} onError={() => setImageUrl(null)} />
       : <UserRound size={25} />}
   </span>;
+
+  if (!preview || !imageUrl) return thumbnail;
+
+  return <>
+    <button type="button" className="handyman-photo-trigger" aria-label="Enlarge handyman profile photo"
+      aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+      {thumbnail}
+    </button>
+    <dialog ref={dialog} className="handyman-photo-dialog" aria-label="Handyman profile photo"
+      onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+      <div className="handyman-photo-content">
+        <button type="button" className="handyman-photo-close" aria-label="Close photo preview"
+          onClick={() => dialog.current?.close()}><X size={22} aria-hidden="true" /></button>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={imageUrl} alt="Handyman profile photo" />
+      </div>
+    </dialog>
+  </>;
 }

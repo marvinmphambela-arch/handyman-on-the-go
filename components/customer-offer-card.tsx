@@ -16,7 +16,7 @@ export default function CustomerOfferCard({ offer, profile, children }: {
 }) {
   return <article className="review-summary">
     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-      <HandymanProfilePhoto key={profile?.photo_path ?? ""} path={profile?.photo_path} />
+      <HandymanProfilePhoto key={profile?.photo_path ?? ""} path={profile?.photo_path} preview />
       <div>
     <h4>{profile?.handyman_name || "Handyman offer"}</h4>
     {profile?.identity_verified && <p className="form-hint"><ShieldCheck size={15} aria-hidden="true" /> Identity verified</p>}

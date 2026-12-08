@@ -143,7 +143,7 @@ export default async function AccountPage() {
                 <div className="customer-job-topline"><div className="eyebrow">{category ?? "Home service"}</div><StatusBadge status={job.status} /></div>
                 <h3 className="customer-job-title">{job.title}</h3>
                 {job.status === "confirmed" && <div className="customer-job-provider">
-                  <HandymanProfilePhoto key={bookedHandyman?.photo_path ?? ""} path={bookedHandyman?.photo_path} />
+                  <HandymanProfilePhoto key={bookedHandyman?.photo_path ?? ""} path={bookedHandyman?.photo_path} preview />
                   <span>{bookedHandymanName ? <>Booked with <strong>{bookedHandymanName}</strong></> : "Handyman name unavailable"}</span>
                 </div>}
                 <JobRequirements job={job} />
