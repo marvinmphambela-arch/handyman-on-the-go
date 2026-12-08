@@ -4,6 +4,18 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+const safetyReasons = [
+  "Threats, intimidation or violence",
+  "Harassment, discrimination or inappropriate behaviour",
+  "Unsafe site or working conditions",
+  "Unsecured or aggressive animal",
+  "Unsafe access or surroundings",
+  "Unexpected person at the property",
+  "Asked to do unsafe work",
+  "I feel unsafe or uncomfortable",
+  "Other safety concern",
+];
+
 export default function CaseForm({ jobId, payoutId, caseId, admin, safetyJobId, activeSafetyReview, closedSafetyReview }: {
   jobId?: string;
   payoutId?: string;
@@ -24,6 +36,12 @@ export default function CaseForm({ jobId, payoutId, caseId, admin, safetyJobId, 
     const form = event.currentTarget;
     const values = new FormData(form);
     const body = String(values.get("body") ?? "").trim();
+    const reason = String(values.get("safetyReason") ?? "");
+    if (safetyJobId && !safetyReasons.includes(reason)) {
+      setError("Choose a safety reason before sending your report.");
+      return;
+    }
+    const safetyReport = ["Reason: " + reason, body ? "Details: " + body : ""].filter(Boolean).join("\n\n");
     const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
     if (action === "cancel-booking" && !window.confirm("Cancel this booking without recording travel compensation?")) return;
     setBusy(true);
@@ -42,7 +60,7 @@ export default function CaseForm({ jobId, payoutId, caseId, admin, safetyJobId, 
         router.refresh();
       } else {
         const { data, error: createError } = safetyJobId
-          ? await supabase.rpc("report_booking_safety_concern", { p_job_id: safetyJobId, p_body: body })
+          ? await supabase.rpc("report_booking_safety_concern", { p_job_id: safetyJobId, p_body: safetyReport })
           : await supabase.rpc("create_support_case", {
             p_category: String(values.get("category")),
             p_subject: String(values.get("subject") ?? "").trim(),
@@ -74,8 +92,15 @@ export default function CaseForm({ jobId, payoutId, caseId, admin, safetyJobId, 
       <label className="field-label" htmlFor="support-subject">Subject</label>
       <input id="support-subject" name="subject" required minLength={3} maxLength={120} />
     </>}
-    <label className="field-label" htmlFor="support-message">{caseId ? "Reply" : "Tell us what happened"}</label>
-    <textarea id="support-message" name="body" required maxLength={3000} rows={5} />
+    {safetyJobId && <>
+      <label className="field-label" htmlFor="support-safety-reason">What happened?</label>
+      <select id="support-safety-reason" name="safetyReason" className="choice-select" defaultValue="" required>
+        <option value="" disabled>Choose a reason</option>
+        {safetyReasons.map(reason => <option key={reason} value={reason}>{reason}</option>)}
+      </select>
+    </>}
+    <label className="field-label" htmlFor="support-message">{caseId ? "Reply" : safetyJobId ? "Add details (optional)" : "Tell us what happened"}</label>
+    <textarea id="support-message" name="body" required={!safetyJobId} maxLength={safetyJobId ? 2900 : 3000} rows={5} />
     <p className="form-hint">Keep passwords, banking details and one-time codes private.</p>
     {error && <p className="form-error" role="alert">{error}</p>}
     {admin && activeSafetyReview && <p className="form-hint">Sending a reply keeps the booking paused. When the review is complete, you can resume the booking or cancel it without recording travel compensation. Handle any existing payment through the normal refund process.</p>}
