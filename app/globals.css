@@ -993,3 +993,22 @@ select:disabled { opacity: .65; cursor: not-allowed; }
   outline: 2px solid #b42318;
   outline-offset: 2px;
 }
+
+.support-safety-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: #8b1d15;
+  background: #fde7e4;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+a.support-safety-badge {
+  min-height: 44px;
+}
+
+a.support-safety-badge:hover {
+  background: #f9d6d1;
+}

@@ -66,3 +66,16 @@
   margin: 0;
   white-space: pre-wrap;
 }
+
+.priorityCard {
+  border-color: #e9b4ac;
+}
+
+.priorityCase {
+  border-left: 4px solid #b42318;
+}
+
+.priorityCase > strong {
+  display: block;
+  margin-top: 6px;
+}

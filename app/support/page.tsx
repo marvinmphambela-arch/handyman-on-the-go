@@ -7,6 +7,17 @@ import styles from "./support.module.css";
 const statuses = { open: "Open", awaiting_customer: "Awaiting your reply", resolved: "Resolved" };
 const categories = { booking: "Booking", payment: "Payment", payout: "Payout", account: "Account", other: "Other", safety: "Safety concern" };
 const pageSize = 25;
+const safetyPreviewSize = 5;
+
+function elapsedLabel(time: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(time)) / 60_000));
+  if (minutes < 1) return "Paused just now";
+  if (minutes < 60) return `Paused for ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Paused for ${hours} hr`;
+  const days = Math.floor(hours / 24);
+  return `Paused for ${days} ${days === 1 ? "day" : "days"}`;
+}
 
 function uuid(value: string | string[] | undefined) {
   return typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value) ? value : undefined;
@@ -48,7 +59,7 @@ export default async function SupportPage({ searchParams }: {
   const jobId = safetyJobId ?? uuid(params.job);
   const payoutId = jobId ? undefined : uuid(params.payout);
   const status = admin && params.status !== "all"
-    ? (params.status === "resolved" || params.status === "awaiting_customer" ? params.status : "open")
+    ? (params.status === "resolved" || params.status === "awaiting_customer" || params.status === "safety" ? params.status : "open")
     : "all";
   const requestedPage = Number(params.page ?? 1);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 4000 ? requestedPage : 1;
@@ -71,11 +82,26 @@ export default async function SupportPage({ searchParams }: {
     : [{ data: null, error: null }, { data: null }];
   const related = context as { job_title: string | null; payout_reference: string | null } | null;
 
+  const safetyOnly = admin && status === "safety";
+  const showQueue = !caseId;
+  const safetyPageSize = safetyOnly ? pageSize : safetyPreviewSize;
+  const safetyOffset = safetyOnly ? offset : 0;
+
   let queue = supabase.from("support_cases").select("id, subject, category, status, updated_at");
-  if (!admin) queue = queue.eq("requester_id", user.id);
-  if (status !== "all") queue = queue.eq("status", status);
-  const { data: cases, error: queueError } = selected || caseId ? { data: null, error: null }
-    : await queue.order("updated_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + pageSize);
+  if (admin) queue = queue.or("category.neq.safety,status.eq.resolved");
+  else queue = queue.eq("requester_id", user.id);
+  if (status !== "all" && !safetyOnly) queue = queue.eq("status", status);
+  const [{ data: cases, error: queueError }, safetyResult] = await Promise.all([
+    showQueue && !safetyOnly
+      ? queue.order("updated_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + pageSize)
+      : { data: null, error: null },
+    showQueue && admin
+      ? supabase.from("support_cases").select("id, subject, status, created_at", { count: "exact" })
+        .eq("category", "safety").neq("status", "resolved")
+        .order("created_at").order("id").range(safetyOffset, safetyOffset + safetyPageSize - 1)
+      : { data: null, count: null, error: null }
+  ]);
+  const safetyCount = safetyResult.count ?? 0;
 
   return <main className="request-page">
     <header className="request-nav"><div className="container request-nav-inner">
@@ -87,6 +113,8 @@ export default async function SupportPage({ searchParams }: {
       {detail?.error && <p className="form-error" role="alert">We couldn’t load this case. Try refreshing.</p>}
       {selected && <section className={`request-card ${styles.card}`}>
         <h2>{selected.subject}</h2>
+        {admin && selected.category === "safety" && selected.status !== "resolved" &&
+          <p><span className="support-safety-badge">High priority</span></p>}
         <p>{reference(selected.id)} · {categories[selected.category as keyof typeof categories]} · {labelStatus(selected.status as keyof typeof statuses)}</p>
         {admin && <p className="form-hint">Requester ID {selected.requester_id}</p>}
         {selected.job_id && <p className="form-hint">
@@ -115,7 +143,30 @@ export default async function SupportPage({ searchParams }: {
           {payoutId && <p className="form-hint">This case will be linked to the selected payout.</p>}
           <CaseForm admin={false} jobId={jobId} payoutId={payoutId} safetyJobId={safetyJobId} />
         </section>}
-        <section className={`request-card ${styles.card}`}>
+        {admin && <section className={`request-card ${styles.card} ${safetyCount > 0 ? styles.priorityCard : ""}`}>
+          <h2>Active safety concerns{!safetyResult.error && ` (${safetyCount})`}</h2>
+          {safetyResult.error ? <p className="form-error" role="alert">We couldn’t load safety concerns. Refresh to try again.</p>
+            : safetyResult.data?.length ? <div className={styles.list}>{safetyResult.data.map(item =>
+              <Link className={`${styles.caseLink} ${styles.priorityCase}`} key={item.id} href={`/support?case=${item.id}`}>
+                <span className="support-safety-badge">High priority</span>
+                <strong>{item.subject}</strong>
+                <span className={styles.caseMeta}>
+                  <span>{reference(item.id)}</span>
+                  <span>{labelStatus(item.status as keyof typeof statuses)}</span>
+                  <span>{elapsedLabel(item.created_at)}</span>
+                  <time dateTime={item.created_at}>{timeLabel(item.created_at)}</time>
+                </span>
+              </Link>
+            )}</div> : <p className="form-hint">No active safety concerns.</p>}
+          {safetyOnly ? <nav className={`button-row ${styles.pagination}`} aria-label="Safety cases pages">
+            <Link className="btn btn-outline-dark" href={queueUrl("open")}>All support cases</Link>
+            {page > 1 && <Link className="btn btn-outline-dark" href={queueUrl("safety", page - 1)}>Previous</Link>}
+            {offset + pageSize < safetyCount && <Link className="btn btn-outline-dark" href={queueUrl("safety", page + 1)}>Next</Link>}
+          </nav> : safetyCount > safetyPreviewSize && <div className={`button-row ${styles.pagination}`}>
+            <Link className="btn btn-outline-dark" href={queueUrl("safety")}>View all active safety concerns</Link>
+          </div>}
+        </section>}
+        {!safetyOnly && <section className={`request-card ${styles.card}`}>
           <h2>{admin ? "Cases" : "My cases"}</h2>
           {admin && <nav className={`button-row ${styles.filters}`} aria-label="Filter support cases">
             {(["open", "awaiting_customer", "resolved", "all"] as const).map(item =>
@@ -139,7 +190,7 @@ export default async function SupportPage({ searchParams }: {
             {page > 1 && <Link className="btn btn-outline-dark" href={queueUrl(status, page - 1)}>Previous</Link>}
             {(cases?.length ?? 0) > pageSize && <Link className="btn btn-outline-dark" href={queueUrl(status, page + 1)}>Next</Link>}
           </div>}
-        </section>
+        </section>}
       </>}
     </div>
   </main>;
