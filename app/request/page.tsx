@@ -1,5 +1,7 @@
 "use client";
 
+import { fairPriceGuidanceEnabled } from "@/lib/fairprice-visibility";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Camera, Check, MapPin, Paperclip } from "lucide-react";
@@ -486,7 +488,7 @@ export default function NewRequestPage() {
               }}>Back to address search</button>
             </div>
           </>}
-          {locationReady && <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />}
+          {fairPriceGuidanceEnabled && locationReady && <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />}
           {businessId && locationReady && !selectedSiteId && jobLatitude !== null && jobLongitude !== null && <div>
             <label className="field-label" htmlFor="save-site-as">Save this site as (optional)</label>
             <input id="save-site-as" maxLength={80} value={saveSiteAs} placeholder="e.g. Sandton branch"
@@ -501,7 +503,7 @@ export default function NewRequestPage() {
           <div className="privacy-note">Your exact address is private. The app saves map coordinates separately so it can calculate which handymen are within range.</div>
         </div>}
         {step === 2 && <div className="form-step"><h2>Review your request.</h2><p className="form-hint">Check the details before saving your request.</p>
-          <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />
+          {fairPriceGuidanceEnabled && <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />}
           <div className="review-summary"><div className="review-row"><small>SERVICE</small><b>{service}</b></div><div className="review-row"><small>JOB</small><b>{title}</b><p>{description}</p></div><div className="review-row"><small>URGENCY</small><b className="capitalize">{urgency}</b></div><div className="review-row"><small>LOCATION</small><b>{suburb}, {city}</b><p>{address}</p></div><div className="review-row"><small>PHOTOS</small><b>{photos.length ? photos.map((file) => file.name).join(", ") : "No photos added"}</b></div></div>
           <JobRequirements job={serviceDetails} />
           {businessId && <p className="form-hint">Booking for <strong>{business?.name}</strong></p>}
