@@ -1155,3 +1155,34 @@ a.support-safety-badge:hover {
 .install-hgo-dialog li + li {
   margin-top: 8px;
 }
+
+.hero-install .hero-install-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding-inline: 18px;
+  border: 1px solid #fff;
+  background: #fff;
+  color: #10283d;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 20%);
+}
+.hero-install .hero-install-button:enabled:hover,
+.hero-install .hero-install-button:enabled:focus-visible {
+  background: #fff4e8;
+  box-shadow: 0 0 0 3px rgb(255 161 79 / 45%), 0 0 18px rgb(255 161 79 / 35%);
+}
+.hero-install .hero-install-button:enabled:focus-visible {
+  outline: 2px solid #ffab63;
+  outline-offset: 3px;
+}
+.hero-install .hero-install-button:enabled:active {
+  background: #ffe4c9;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-install .hero-install-button {
+    transition: none;
+    transform: none;
+  }
+}

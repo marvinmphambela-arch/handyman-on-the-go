@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { Download } from "lucide-react";
 
 type InstallPromptEvent = Event & {
   prompt(): Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-export default function InstallHgo({ className }: { className: string }) {
+export default function InstallHgo({ className, showIcon = false }: { className: string; showIcon?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const prompt = useRef<InstallPromptEvent | null>(null);
   const titleId = useId();
@@ -68,7 +69,7 @@ export default function InstallHgo({ className }: { className: string }) {
   if (installed) return null;
 
   return <>
-    <button type="button" className={className} onClick={install} disabled={busy}>Install HGO</button>
+    <button type="button" className={className} onClick={install} disabled={busy}>{showIcon && <Download size={17} aria-hidden="true" />}Install HGO</button>
     <dialog ref={dialog} className="install-hgo-dialog" aria-labelledby={titleId}>
       <h2 id={titleId}>Install Handyman on the Go</h2>
       {platform === "apple" ? <ol>
