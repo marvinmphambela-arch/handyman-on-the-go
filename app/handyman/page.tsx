@@ -1,3 +1,4 @@
+import InstallHgo from "@/components/install-hgo";
 import JobRequirements, { type JobRequirements as Requirements } from "@/components/job-requirements";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -194,6 +195,7 @@ export default async function HandymanDashboard() {
     <header className="request-nav"><div className="container request-nav-inner dashboard-nav">
       <Link className="brand" href="/"><span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
       <div className="dashboard-nav-actions">
+        <InstallHgo className="btn btn-outline-dark" />
         <Link href="/account" className="back-link">My account</Link>
         <Link href="/support" className="btn btn-outline-dark">Get help</Link>
       </div>

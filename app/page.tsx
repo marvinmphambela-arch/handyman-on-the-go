@@ -1,3 +1,4 @@
+import InstallHgo from "@/components/install-hgo";
 import { fairPriceGuidanceEnabled } from "@/lib/fairprice-visibility";
 import { ArrowRight, BadgeCheck, Bolt, Brush, Check, ChevronRight, Clock3, Hammer, House, MapPin, Paintbrush, ShieldCheck, Sparkles, Star, Wrench } from "lucide-react";
 
@@ -31,6 +32,7 @@ export default function Home() {
         <h1>Your place.<br/><em>Your people.</em><br/>Your choice.</h1>
         <p className="hero-text">From the little fixes to the big to-dos, meet local service pros and choose the offer that works for you.</p>
         <div className="hero-buttons"><a className="btn btn-orange" href="/signup">Find a handyman <ArrowRight size={18}/></a><a className="btn btn-outline" href="#handymen">I’m a handyman</a></div>
+        <div className="hero-install"><InstallHgo className="btn btn-outline" /></div>
         <div className="hero-assurance"><span className="assurance-icon"><ShieldCheck size={19}/></span><span><b>Good work starts with a good choice.</b><small>Compare offers. Choose with confidence.</small></span></div>
       </div>
       <div className="hero-art hgo-hero-mark" aria-label="HGO brand monogram">

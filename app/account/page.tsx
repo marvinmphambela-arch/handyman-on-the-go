@@ -1,3 +1,4 @@
+import InstallHgo from "@/components/install-hgo";
 import BusinessWorkspace, { type CustomerBusiness } from "./business-workspace";
 import JobRequirements, { type JobRequirements as Requirements } from "@/components/job-requirements";
 import Link from "next/link";
@@ -110,6 +111,7 @@ export default async function AccountPage() {
     <header className="request-nav"><div className="container request-nav-inner dashboard-nav">
       <Link className="brand" href="/"><span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
       <div className="dashboard-nav-actions">
+        <InstallHgo className="btn btn-outline-dark" />
         {businessWorkspaceEnabled && <a href="#business-workspace" className="btn btn-outline-dark">Business workspace</a>}
         <Link href="/request" className="btn btn-orange">Post a job</Link>
         <Link href="/support" className="btn btn-navy dashboard-help">Get help</Link>
