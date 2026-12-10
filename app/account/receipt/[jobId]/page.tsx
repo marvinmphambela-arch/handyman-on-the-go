@@ -31,7 +31,7 @@ export default async function ServiceReceiptPage({ params }: { params: Promise<{
   const paymentLabel = platformPaid
     ? "Paid — platform payment verified"
     : details.payment_method === "direct_eft"
-      ? "Customer confirmed direct EFT — not independently verified by the platform"
+      ? "Customer confirmed direct payment — not independently verified by the platform"
       : "Payment status requires support review";
   const category = Array.isArray(job.service_categories) ? job.service_categories[0]?.name : (job.service_categories as { name: string } | null)?.name;
   const receiptNumber = `HGO-${job.id.replace(/-/g, "").slice(0, 12).toUpperCase()}`;
@@ -49,7 +49,7 @@ export default async function ServiceReceiptPage({ params }: { params: Promise<{
       <hr />
       <div className="receipt-service"><small>SERVICE</small><h2>{job.title}</h2><p>{category || "Home service"} · {[job.suburb, job.city].filter(Boolean).join(", ")}</p><p>{job.description}</p></div>
       <div className="receipt-total"><span>Service amount</span><strong>{money(details.service_amount_zar)}</strong></div>
-      <p className="privacy-note receipt-note">This is a service receipt, not a VAT tax invoice. Direct EFT payment is recorded based on the customer’s completion confirmation and has not been independently verified by Handyman On The Go.</p>
+      <p className="privacy-note receipt-note">This is a service receipt, not a VAT tax invoice. Direct payment is recorded based on the customer’s completion confirmation and has not been independently verified by Handyman On The Go.</p>
       <ServiceReceiptActions />
     </article></div>
     <style>{`@media print { .no-print, .receipt-actions { display:none !important; } body { background:#fff !important; } .receipt-page { padding:0 !important; } .service-receipt { box-shadow:none !important; border:0 !important; } }

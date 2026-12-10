@@ -516,7 +516,7 @@ export default function NewRequestPage() {
                 <b>Platform Payment (Paystack)</b><small>Pay securely through Handyman on the Go.</small>
               </button>
               <button type="button" onClick={() => setPaymentMethod("direct_eft")} className={paymentMethod === "direct_eft" ? "urgency-option selected" : "urgency-option"}>
-                <b>Direct EFT</b><small>Arrange payment directly with the handyman.</small>
+                <b>Direct payment</b><small>Pay the handyman directly in cash or by EFT.</small>
               </button>
             </div>
           </div>

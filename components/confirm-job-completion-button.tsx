@@ -18,9 +18,11 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
 
   async function finishCompletion(method: PaymentMethod) {
     if (busy || paymentNeedsReview) return;
-    const paymentLabel = method === "direct_eft" ? "direct EFT" : "Paystack";
+    const paymentConfirmation = method === "direct_eft"
+      ? "the customer has paid the handyman directly in cash or by EFT"
+      : "the customer has paid through Paystack";
     const confirmed = window.confirm(
-      `Confirm that this job is complete and the customer has paid by ${paymentLabel}? The platform commission is taken from the handyman's Access Wallet first. Any remaining Direct EFT shortfall is recovered from a future verified Access Wallet top-up or platform-held job earnings, whichever happens first.`
+      `Confirm that this job is complete and ${paymentConfirmation}? The platform commission is taken from the handyman's Access Wallet first. Any remaining commission shortfall is recovered from a future verified Access Wallet top-up or platform-held job earnings, whichever happens first.`
     );
     if (!confirmed) return;
 
@@ -91,8 +93,8 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
         Confirm only after the handyman has finished the work. For platform payments, you will pay the accepted offer amount securely through Paystack first. The customer never pays an extra commission.
       </p>
       <div className={`payment-method-badge ${paymentMethod === "platform" ? "payment-method-platform" : "payment-method-direct"}`}>
-        <span className="payment-method-icon" aria-hidden="true">{paymentMethod === "platform" ? "💳" : "🏦"}</span>
-        <span>{paymentMethod === "platform" ? "Platform Payment" : "Direct EFT"}</span>
+        <span className="payment-method-icon" aria-hidden="true">{paymentMethod === "platform" ? "💳" : "🤝"}</span>
+        <span>{paymentMethod === "platform" ? "Platform Payment" : "Direct payment"}</span>
       </div>
       <p className="choice-help">This payment method was selected when you posted the job and cannot be changed.</p>
       {paymentMethod === "platform" && paymentVerified && (

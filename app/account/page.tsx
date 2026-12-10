@@ -155,7 +155,7 @@ export default async function AccountPage() {
                   <span>{bookedHandymanName ? <>Booked with <strong>{bookedHandymanName}</strong></> : "Handyman name unavailable"}</span>
                 </div>}
                 <JobRequirements job={job} />
-                <div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🏦"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : job.payment_method === "direct_eft" ? "Direct EFT" : "Payment method not recorded"}</span></div>
+                <div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🤝"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : job.payment_method === "direct_eft" ? "Direct payment" : "Payment method not recorded"}</span></div>
                 <p className="customer-job-location">{job.suburb ? job.suburb + ", " : ""}{job.city} · {job.urgency}</p>
                 {job.safety_review_pending && <p className="privacy-note">This booking is paused. Only HGO support can resume or cancel it while it is under review.</p>}
                 <details className="customer-job-details">
