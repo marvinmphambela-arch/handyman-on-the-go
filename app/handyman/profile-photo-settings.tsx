@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import HandymanProfilePhoto, { handymanPhotoBucket } from "@/components/handyman-profile-photo";
-import { prepareCameraPhoto } from "@/lib/prepare-camera-photo";
+import GuidedCamera from "@/components/guided-camera";
 import { createClient } from "@/lib/supabase/client";
 
 export default function ProfilePhotoSettings({ handymanId }: { handymanId: string }) {
   const router = useRouter();
-  const cameraInput = useRef<HTMLInputElement>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const path = `${handymanId}/profile`;
   const [revision, setRevision] = useState(0);
   const [hasPhoto, setHasPhoto] = useState(false);
@@ -16,19 +16,11 @@ export default function ProfilePhotoSettings({ handymanId }: { handymanId: strin
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  async function save(file: File | null, fromCamera = false) {
+  async function save(file: File | null) {
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      if (file && fromCamera) {
-        try {
-          file = await prepareCameraPhoto(file);
-        } catch {
-          setError("We couldn’t open that selfie. Take another photo or choose an image from your device.");
-          return;
-        }
-      }
       if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5242880)) {
         setError("Choose a JPG, PNG or WebP up to 5 MB.");
         return;
@@ -62,16 +54,15 @@ export default function ProfilePhotoSettings({ handymanId }: { handymanId: strin
       }} />
     <div className="button-row">
       <button type="button" className="btn btn-outline-dark" disabled={busy}
-        onClick={() => cameraInput.current?.click()}>Open camera for selfie</button>
-      <input ref={cameraInput} hidden type="file" accept="image/*" capture="user" disabled={busy}
-        onChange={event => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (file) void save(file, true);
-        }} />
+        onClick={() => setCameraOpen(true)}>Open camera for selfie</button>
       {hasPhoto && <button type="button" className="btn btn-outline-dark" disabled={busy}
         onClick={() => void save(null)}>Remove photo</button>}
     </div>
+    {cameraOpen && <GuidedCamera kind="selfie" title="Take your profile selfie" square
+      onClose={() => setCameraOpen(false)} onCapture={photo => {
+        setCameraOpen(false);
+        void save(photo);
+      }} />}
     {busy && <p role="status">Updating profile photo…</p>}
     {message && <p role="status">{message}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
