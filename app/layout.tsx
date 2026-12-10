@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import "./globals.css";
 import StartupLogo from "./startup-logo";
 import styles from "./loading.module.css";
@@ -27,6 +28,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en-ZA">
       <body>
+        <Script id="capture-hgo-install" strategy="beforeInteractive">{`
+          window.addEventListener("beforeinstallprompt", function (event) {
+            event.preventDefault();
+            window.hgoInstallPrompt = event;
+          });
+          window.addEventListener("appinstalled", function () {
+            delete window.hgoInstallPrompt;
+          });
+        `}</Script>
         <div className={`${styles.screen} ${styles.startupSplash}`} aria-hidden="true">
           <StartupLogo />
         </div>

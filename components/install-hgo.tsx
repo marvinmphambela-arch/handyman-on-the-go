@@ -7,9 +7,14 @@ type InstallPromptEvent = Event & {
   prompt(): Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
+declare global {
+  interface Window {
+    hgoInstallPrompt?: InstallPromptEvent;
+  }
+}
+
 export default function InstallHgo({ className, showIcon = false }: { className: string; showIcon?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const prompt = useRef<InstallPromptEvent | null>(null);
   const titleId = useId();
   const [installed, setInstalled] = useState(false);
   const [platform, setPlatform] = useState<"apple" | "android" | "other" | null>(null);
@@ -22,19 +27,13 @@ export default function InstallHgo({ className, showIcon = false }: { className:
     setPlatform(apple ? "apple" : /Android/i.test(navigator.userAgent) ? "android" : "other");
     setInstalled(standalone.matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
 
-    function capturePrompt(event: Event) {
-      event.preventDefault();
-      prompt.current = event as InstallPromptEvent;
-    }
     function markInstalled() {
-      prompt.current = null;
       dialog.current?.close();
       setInstalled(true);
     }
     function checkDisplayMode() {
       if (standalone.matches) markInstalled();
     }
-    window.addEventListener("beforeinstallprompt", capturePrompt);
     window.addEventListener("appinstalled", markInstalled);
     standalone.addEventListener("change", checkDisplayMode);
     if ("serviceWorker" in navigator) {
@@ -42,19 +41,18 @@ export default function InstallHgo({ className, showIcon = false }: { className:
       void navigator.serviceWorker.register("/push-sw.js").catch(() => {});
     }
     return () => {
-      window.removeEventListener("beforeinstallprompt", capturePrompt);
       window.removeEventListener("appinstalled", markInstalled);
       standalone.removeEventListener("change", checkDisplayMode);
     };
   }, []);
 
   async function install() {
-    const pending = prompt.current;
+    const pending = window.hgoInstallPrompt;
     if (!pending) {
       dialog.current?.showModal();
       return;
     }
-    prompt.current = null;
+    delete window.hgoInstallPrompt;
     setBusy(true);
     try {
       const choice = await pending.prompt();
