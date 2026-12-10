@@ -196,7 +196,6 @@ export default async function HandymanDashboard() {
       <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true" /><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
       <div className="dashboard-nav-actions">
         <InstallHgo className="btn btn-outline-dark" />
-        <Link href="/account" className="back-link">My account</Link>
         <Link href="/support" className="btn btn-outline-dark">Get help</Link>
       </div>
     </div></header>
