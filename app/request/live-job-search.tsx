@@ -16,6 +16,7 @@ type SearchState = {
     amount_zar: number;
     estimated_arrival_minutes: number | null;
     message: string | null;
+    rating?: { average: number | null; review_count: number };
   } & CustomerOfferProfile)[];
 };
 
@@ -114,7 +115,7 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning }: 
     {photoWarning && <p className="form-error" role="alert">{photoWarning}</p>}
     {!isClosed && offers.length > 0 && <div className="job-list">
       <h3>Compare offers ({offers.length})</h3>
-      {offers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={offer}>
+      {offers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={offer} rating={offer.rating}>
         <AcceptOfferButton offerId={offer.id} disabled={unavailable} />
       </CustomerOfferCard>)}
     </div>}

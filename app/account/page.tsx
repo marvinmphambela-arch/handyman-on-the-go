@@ -89,18 +89,22 @@ export default async function AccountPage() {
     ? await supabase.from("customer_businesses").select("id, name, billing_email, billing_address").eq("owner_id", user.id).maybeSingle()
     : { data: null, error: null };
   const jobsWithOffers = jobs.filter(job => job.job_offers?.length).map(job => job.id);
+  const offerIds = jobs.flatMap(job => (job.job_offers ?? []).map(offer => offer.id));
   const confirmedJobIds = jobs.filter(job => job.status === "confirmed").map(job => job.id);
-  const [{ data: offerProfiles }, { data: bookingAddresses, error: bookingAddressError }] = await Promise.all([
+  const [{ data: offerProfiles }, { data: bookingAddresses, error: bookingAddressError }, { data: summaries }] = await Promise.all([
     jobsWithOffers.length
       ? supabase.rpc("get_customer_offer_details", { p_job_ids: jobsWithOffers })
       : { data: [] },
     confirmedJobIds.length
       ? supabase.rpc("get_private_job_details", { p_job_ids: confirmedJobIds })
-      : { data: [], error: null }
+      : { data: [], error: null },
+    offerIds.length ? supabase.rpc("get_offer_review_summaries", { p_offer_ids: offerIds }) : { data: [] }
   ]);
   const addressByJob = new Map(
     ((bookingAddresses ?? []) as { job_id: string; street_address: string | null; private_site_notes: string | null }[]).map(row => [row.job_id, row] as const)
   );
+  const ratingsByOffer = new Map(((summaries ?? []) as { offer_id: string; average: number | null; review_count: number }[])
+    .map(rating => [rating.offer_id, rating] as const));
   const profilesByOffer = new Map(
     ((offerProfiles ?? []) as (CustomerOfferProfile & { offer_id: string })[])
       .map(profile => [profile.offer_id, profile] as const)
@@ -165,7 +169,7 @@ export default async function AccountPage() {
                     <p>{job.description}</p>
                     <div className="section-heading"><div><h3>{acceptedOffer ? "Selected offer" : `Compare offers (${visibleOffers.length})`}</h3></div></div>
                     {visibleOffers.length === 0 ? <p className="privacy-note">No offers yet. New offers will appear here when handymen respond.</p> :
-                      <div className="job-list">{visibleOffers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={profilesByOffer.get(offer.id)}>
+                      <div className="job-list">{visibleOffers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={profilesByOffer.get(offer.id)} rating={ratingsByOffer.get(offer.id)}>
                         <div className="review-row"><small>OFFER STATUS</small><b className="capitalize">{offer.status}</b></div>
                         {offer.status === "accepted" && !job.safety_review_pending && <p className="success-note">This offer is accepted. Your booking is confirmed.</p>}
                         {canChoose && (offer.status === "pending" || offer.status === "countered") && <div className="offer-decision-actions"><AcceptOfferButton offerId={offer.id} /><DeclineOfferButton offerId={offer.id} /></div>}

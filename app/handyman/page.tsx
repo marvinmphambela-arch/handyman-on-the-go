@@ -246,6 +246,7 @@ export default async function HandymanDashboard() {
           </div>
           <div className="button-row customer-job-actions">
             {!booking.safety_review_pending && <Link href={`/support?safety=${booking.id}`} className="btn btn-safety">Safety concern</Link>}
+            <Link href={`/reviews/customer/${booking.id}`} className="btn btn-outline-dark">View customer profile</Link>
             <Link href={`/support?job=${booking.id}`} className="btn btn-navy">Get help with this booking</Link>
           </div>
           <p className="privacy-note">This address is visible only because your offer was accepted for this booking. Keep it private.</p>
@@ -334,6 +335,10 @@ export default async function HandymanDashboard() {
     <div className="earnings-job-main">
       <div><b>{new Date(item.completed_at).toLocaleDateString("en-ZA", { dateStyle:"medium" })}</b><small>{item.payment_method === "direct_eft" ? "Direct payment" : "Platform payment"} · <span className="capitalize">{item.status.replaceAll("_", " ")}</span></small></div>
       <strong>R{item.net_earnings_zar.toLocaleString("en-ZA")}</strong>
+    </div>
+    <div className="button-row">
+      <Link href={`/reviews/customer/${item.job_id}`} className="btn btn-outline-dark">View customer profile</Link>
+      <Link href={`/handyman/rating/${item.job_id}`} className="btn btn-outline-dark">Rate customer</Link>
     </div>
     <details className="earnings-details earnings-breakdown">
       <summary>View earnings breakdown</summary>
