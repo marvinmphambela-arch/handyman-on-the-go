@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import JobRadarVisual from "@/components/job-radar-visual";
 import CancelOpenRequestButton from "@/components/cancel-open-request-button";
@@ -25,6 +25,7 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning }: 
   location: string;
   photoWarning: string;
 }) {
+  const refreshSearch = useRef<(() => void) | null>(null);
   const [search, setSearch] = useState<SearchState | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [cancelled, setCancelled] = useState(false);
@@ -34,23 +35,37 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning }: 
     if (isClosed) return;
     const supabase = createClient();
     let active = true;
-    let pending = false;
+    let request: AbortController | null = null;
+    let queued = false;
     async function refresh() {
-      if (!active || pending || document.hidden) return;
-      pending = true;
+      if (!active || document.hidden) return;
+      if (request) {
+        queued = true;
+        return;
+      }
+      const controller = new AbortController();
+      request = controller;
+      const timeout = window.setTimeout(() => controller.abort(), 8000);
       try {
         const { data, error } = await supabase.rpc("get_customer_job_search", {
           p_job_id: jobId
-        }).maybeSingle();
+        }).abortSignal(controller.signal).maybeSingle();
         if (!active) return;
         setUnavailable(Boolean(error || !data));
         if (data) setSearch(data as SearchState);
       } catch {
         if (active) setUnavailable(true);
       } finally {
-        pending = false;
+        window.clearTimeout(timeout);
+        request = null;
+        if (queued) {
+          queued = false;
+          void refresh();
+        }
       }
     }
+
+    refreshSearch.current = () => void refresh();
 
     const channel = supabase.channel(`customer-search:${jobId}`)
       .on("postgres_changes", {
@@ -60,10 +75,16 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning }: 
     void refresh();
     const timer = window.setInterval(refresh, 5000);
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
     return () => {
       active = false;
+      refreshSearch.current = null;
+      request?.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
       void supabase.removeChannel(channel);
     };
   }, [jobId, isClosed]);
@@ -100,6 +121,7 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning }: 
     {cancelled && <p>No cancellation fee applies.</p>}
     {!isClosed && <p className="form-hint">You can leave this screen and check the request in your account.</p>}
     <div className="live-request-actions">
+    {!isClosed && unavailable && <button type="button" className="btn btn-outline-dark" onClick={() => refreshSearch.current?.()}>Retry live updates</button>}
     {!isClosed && <CancelOpenRequestButton jobId={jobId} onCancelled={() => setCancelled(true)} />}
     <Link href={`/account#job-${jobId}`} className="btn btn-navy">View request in my account</Link>
     </div>
