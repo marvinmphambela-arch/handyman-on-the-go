@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description: "A smarter way to connect with local home-service professionals across Gauteng, South Africa.",
   appleWebApp: {
     capable: true,
-    title: "Handyman on the Go",
+    title: "HGO",
     startupImage: ipadViewportSizes.flatMap(([width, height]) =>
       ["portrait", "landscape"].map(orientation => ({
         url: `/startup/ipad-${width}x${height}-${orientation}.png`,
