@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
     name: "Handyman on the Go",
-    short_name: "Handyman on the Go",
+    short_name: "HGO",
     start_url: "/account",
     display: "standalone",
     background_color: "#10283d",
