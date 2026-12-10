@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#10283d",
     theme_color: "#142c40",
     icons: [192, 512].map(size => ({
-      src: `/hgo-home-${size}.png`,
+      src: `/hgo-home-${size}.png?v=2`,
       sizes: `${size}x${size}`,
       type: "image/png"
     }))

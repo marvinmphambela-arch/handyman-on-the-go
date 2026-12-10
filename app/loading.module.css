@@ -12,7 +12,7 @@
   border: 1px solid #ffffff34;
   border-radius: 24px;
   gap: 8px;
-  background: #10283d url("/hgo-home-512.png") center / contain no-repeat;
+  background: #10283d url("/hgo-home-512.png?v=2") center / contain no-repeat;
   box-shadow: 0 12px 32px #0003;
   animation: settle 650ms ease-out both;
 }
