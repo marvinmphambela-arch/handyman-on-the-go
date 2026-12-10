@@ -11,13 +11,10 @@
   height: 100px;
   border: 1px solid #ffffff34;
   border-radius: 24px;
-  gap: 8px;
   background: #10283d url("/hgo-home-512.png?v=2") center / contain no-repeat;
   box-shadow: 0 12px 32px #0003;
   animation: settle 650ms ease-out both;
 }
-
-
 
 @keyframes settle {
   0% { transform: translateY(-18px) scale(.92); }
