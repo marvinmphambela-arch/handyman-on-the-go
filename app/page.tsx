@@ -12,10 +12,7 @@ const services = [
 ];
 
 function BrandMark({ small = false }: { small?: boolean }) {
-  return <span className={small ? "brand-mark brand-mark-small" : "brand-mark"} aria-hidden="true">
-    <span className="brand-monogram">HGO</span>
-    <span className="brand-underline"/>
-  </span>;
+  return <span className={small ? "brand-mark brand-mark-small" : "brand-mark"} aria-hidden="true" />;
 }
 
 export default function Home() {
@@ -35,10 +32,9 @@ export default function Home() {
         <div className="hero-install"><InstallHgo className="btn hero-install-button" showIcon /></div>
         <div className="hero-assurance"><span className="assurance-icon"><ShieldCheck size={19}/></span><span><b>Good work starts with a good choice.</b><small>Compare offers. Choose with confidence.</small></span></div>
       </div>
-      <div className="hero-art hgo-hero-mark" aria-label="HGO brand monogram">
+      <div className="hero-art hgo-hero-mark" aria-hidden="true">
         <div className="hgo-hero-card">
-          <span className="hgo-hero-letters">HGO</span>
-          <span className="hgo-hero-underline"/>
+          <span className="hgo-hero-icon" />
           <span className="hgo-hero-caption">HANDYMAN ON THE GO™</span>
         </div>
       </div>

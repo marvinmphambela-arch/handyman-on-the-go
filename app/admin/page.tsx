@@ -137,7 +137,7 @@ export default async function AdminDashboard() {
     <header style={{ background: "#082d59", color: "#fff", borderBottom: "4px solid #f58220" }}>
       <div className="container" style={{ minHeight: 78, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 18, flexWrap: "wrap", paddingTop: 12, paddingBottom: 12 }}>
         <Link className="brand" href="/" style={{ color: "#fff" }}>
-          <span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span>
+          <span className="brand-mark" aria-hidden="true" />
           <span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span>
         </Link>
         <div style={{ textAlign: "right" }}>

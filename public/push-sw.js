@@ -25,7 +25,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(self.registration.showNotification(title, {
     body,
     tag: typeof data?.id === "string" ? data.id : undefined,
-    icon: "/push-icon-192.png",
+    icon: "/hgo-home-192.png",
     data: { href: notificationHref(data?.href) }
   }));
 });

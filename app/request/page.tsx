@@ -365,7 +365,7 @@ export default function NewRequestPage() {
   }
 
   return <main className="request-page modern-request">
-    <header className="request-nav"><div className="container request-nav-inner"><Link className="brand" href="/"><span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link><Link href="/" className="back-link"><ArrowLeft size={15}/> Back to home</Link></div></header>
+    <header className="request-nav"><div className="container request-nav-inner"><Link className="brand" href="/"><span className="brand-mark" aria-hidden="true" /><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link><Link href="/" className="back-link"><ArrowLeft size={15}/> Back to home</Link></div></header>
     <div className="container request-shell">
       {!savedJobId && <div className="request-heading"><h1>Post a job</h1><p>Share a few details so nearby professionals can understand the job and make you an offer.</p></div>}
       {!savedJobId && <div className="progress-track">{steps.map((label, index) => <div className={index <= step ? "progress-step active" : "progress-step"} key={label}><span>{index < step ? <Check size={14}/> : index + 1}</span><small>{label}</small></div>)}</div>}

@@ -193,7 +193,7 @@ export default async function HandymanDashboard() {
   return <main className="request-page">
     <RealtimeRefresh />
     <header className="request-nav"><div className="container request-nav-inner dashboard-nav">
-      <Link className="brand" href="/"><span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
+      <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true" /><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
       <div className="dashboard-nav-actions">
         <InstallHgo className="btn btn-outline-dark" />
         <Link href="/account" className="back-link">My account</Link>

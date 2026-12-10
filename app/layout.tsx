@@ -12,6 +12,7 @@ const ipadViewportSizes = [
 export const metadata: Metadata = {
   title: "Handyman on the Go™ | Your Home. Your Choice. Your Handyman.",
   description: "A smarter way to connect with local home-service professionals across Gauteng, South Africa.",
+  icons: { icon: "/hgo-home-192.png", apple: "/hgo-home-192.png" },
   appleWebApp: {
     capable: true,
     title: "HGO",
