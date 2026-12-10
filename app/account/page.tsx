@@ -144,6 +144,7 @@ export default async function AccountPage() {
               const category = Array.isArray(job.service_categories) ? job.service_categories[0]?.name : job.service_categories?.name;
               const offers = job.job_offers ?? [];
               const acceptedOffer = offers.find(offer => offer.status === "accepted");
+              const visibleOffers = acceptedOffer ? [acceptedOffer] : offers;
               const bookedHandyman = acceptedOffer ? profilesByOffer.get(acceptedOffer.id) : undefined;
               const bookedHandymanName = bookedHandyman?.handyman_name?.trim();
               const canChoose = job.status === "open" && !job.safety_review_pending && !acceptedOffer;
@@ -162,9 +163,9 @@ export default async function AccountPage() {
                   <summary>{job.safety_review_pending ? "View booking details" : "View job details and actions"}</summary>
                   <div className="customer-job-detail-content">
                     <p>{job.description}</p>
-                    <div className="section-heading"><div><h3>Compare offers ({offers.length})</h3></div></div>
-                    {offers.length === 0 ? <p className="privacy-note">No offers yet. New offers will appear here when handymen respond.</p> :
-                      <div className="job-list">{offers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={profilesByOffer.get(offer.id)}>
+                    <div className="section-heading"><div><h3>{acceptedOffer ? "Selected offer" : `Compare offers (${visibleOffers.length})`}</h3></div></div>
+                    {visibleOffers.length === 0 ? <p className="privacy-note">No offers yet. New offers will appear here when handymen respond.</p> :
+                      <div className="job-list">{visibleOffers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={profilesByOffer.get(offer.id)}>
                         <div className="review-row"><small>OFFER STATUS</small><b className="capitalize">{offer.status}</b></div>
                         {offer.status === "accepted" && !job.safety_review_pending && <p className="success-note">This offer is accepted. Your booking is confirmed.</p>}
                         {canChoose && (offer.status === "pending" || offer.status === "countered") && <div className="offer-decision-actions"><AcceptOfferButton offerId={offer.id} /><DeclineOfferButton offerId={offer.id} /></div>}

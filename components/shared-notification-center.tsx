@@ -108,7 +108,7 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
         if (
           payload.eventType === "INSERT" &&
           payload.new.recipient_role === role &&
-          ["handyman_offer_received", "handyman_arrival_requested", "customer_confirmed_start"].includes(payload.new.notification_type)
+          ["handyman_offer_received", "offer_accepted", "offer_not_selected", "handyman_arrival_requested", "customer_confirmed_start"].includes(payload.new.notification_type)
         ) {
           router.refresh();
         }
