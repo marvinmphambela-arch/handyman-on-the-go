@@ -13,7 +13,6 @@ export default function InstallHgo({ className, showIcon = false }: { className:
   const titleId = useId();
   const [installed, setInstalled] = useState(false);
   const [platform, setPlatform] = useState<"apple" | "android" | "other" | null>(null);
-  const [promptAvailable, setPromptAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -26,7 +25,6 @@ export default function InstallHgo({ className, showIcon = false }: { className:
     function capturePrompt(event: Event) {
       event.preventDefault();
       prompt.current = event as InstallPromptEvent;
-      setPromptAvailable(true);
     }
     function markInstalled() {
       prompt.current = null;
@@ -53,34 +51,33 @@ export default function InstallHgo({ className, showIcon = false }: { className:
   async function install() {
     const pending = prompt.current;
     if (!pending) {
-      if (platform !== "android") dialog.current?.showModal();
+      dialog.current?.showModal();
       return;
     }
     prompt.current = null;
-    setPromptAvailable(false);
     setBusy(true);
     try {
       const choice = await pending.prompt();
       if (choice.outcome === "accepted") setInstalled(true);
     } catch {
-      if (platform !== "android") dialog.current?.showModal();
+      dialog.current?.showModal();
     } finally {
       setBusy(false);
     }
   }
 
-  if (installed || !platform || (platform === "android" && !promptAvailable && !busy)) return null;
+  if (installed || !platform) return null;
 
   return <>
     <button type="button" className={className} onClick={install} disabled={busy}>{showIcon && <Download size={17} aria-hidden="true" />}Install HGO</button>
-    {platform !== "android" && <dialog ref={dialog} className="install-hgo-dialog" aria-labelledby={titleId}>
+    <dialog ref={dialog} className="install-hgo-dialog" aria-labelledby={titleId}>
       <h2 id={titleId}>Install Handyman on the Go</h2>
       {platform === "apple" ? <ol>
         <li>Open this site in Safari and tap <strong>Share</strong>.</li>
         <li>Tap <strong>Add to Home Screen</strong>. If needed, scroll down to find it.</li>
         <li>Turn on <strong>Open as Web App</strong> if it appears, then tap <strong>Add</strong>.</li>
-      </ol> : <p>Open your browser menu and look for <strong>Install app</strong> or <strong>Add to Home screen</strong>. If your browser doesn’t offer installation, you can keep using this website.</p>}
+      </ol> : platform === "android" ? <p>Your browser hasn’t made the install prompt available. You can keep using HGO here.</p> : <p>Open your browser menu and look for <strong>Install app</strong> or <strong>Add to Home screen</strong>. If your browser doesn’t offer installation, you can keep using this website.</p>}
       <form method="dialog"><button type="submit" className="btn btn-navy">Done</button></form>
-    </dialog>}
+    </dialog>
   </>;
 }
