@@ -63,11 +63,11 @@ export default function ProfilePhotoSettings(props: { handymanId: string } | { c
   }
 
   return <section className="request-card">
-    <h3>{customer ? "Profile selfie (optional)" : "Profile photo"}</h3>
-    <p className="form-hint">{customer ? "Take a selfie or upload one. Only your selected handyman can see it during an active booking. You can change or remove it anytime." : "Take or upload a clear photo of your face before you send offers. Customers can see it on your offers and confirmed bookings."}</p>
+    <h3>{customer ? "Profile photo (optional)" : "Profile photo"}</h3>
+    <p className="form-hint">{customer ? "Take or upload a clear photo of your face. Only your selected handyman can see it during an active booking. You can change or remove it anytime." : "Take or upload a clear photo of your face before you send offers. Customers can see it on your offers and confirmed bookings."}</p>
     <HandymanProfilePhoto key={revision} path={path} customer={customer} onPhotoLoaded={setHasPhoto} />
     {hasPhoto === true && !customer && <p>Your profile photo is locked. <Link href="/support">Contact support to change it</Link>.</p>}
-    {customer && hasPhoto && <div className="button-row"><button type="button" className="btn btn-outline-dark" disabled={busy} onClick={() => void save(true)}>Remove selfie</button></div>}
+    {customer && hasPhoto && <div className="button-row"><button type="button" className="btn btn-outline-dark" disabled={busy} onClick={() => void save(true)}>Remove profile photo</button></div>}
     {hasPhoto !== null && (customer || !hasPhoto) && <>
       <label className="field-label" htmlFor="handyman-profile-photo">Choose a photo</label>
       <input id="handyman-profile-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
@@ -78,7 +78,7 @@ export default function ProfilePhotoSettings(props: { handymanId: string } | { c
         }} />
       <div className="button-row">
         <button type="button" className="btn btn-outline-dark" disabled={busy}
-          onClick={() => setCameraOpen(true)}>Open camera for selfie</button>
+          onClick={() => setCameraOpen(true)}>Open camera</button>
       </div>
       {draft && <div className="review-summary">
         <h4>Review your profile photo</h4>
@@ -92,7 +92,7 @@ export default function ProfilePhotoSettings(props: { handymanId: string } | { c
         </div>
       </div>}
     </>}
-    {cameraOpen && <GuidedCamera kind="selfie" title="Take your profile selfie" square
+    {cameraOpen && <GuidedCamera kind="selfie" title="Take a profile photo" square
       onClose={() => setCameraOpen(false)} onCapture={photo => {
         setCameraOpen(false);
         choosePhoto(photo);
