@@ -17,6 +17,7 @@ import FindReplacementHandyman from "@/components/find-replacement-handyman";
 import StatusBadge from "@/components/status-badge";
 import ConfirmJobCompletionButton from "@/components/confirm-job-completion-button";
 import SharedNotificationCenter from "@/components/shared-notification-center";
+import ProfilePhotoSettings from "@/app/handyman/profile-photo-settings";
 import CustomerProfileForm from "./customer-profile-form";
 
 type Offer = {
@@ -195,6 +196,7 @@ export default async function AccountPage() {
       {businessWorkspaceEnabled && (businessError ? <p className="form-hint">The business workspace couldn’t be loaded.</p>
         : <BusinessWorkspace business={business as CustomerBusiness | null}
             jobs={business ? jobs.filter(job => job.customer_business_id === business.id) : []} />)}
+      <ProfilePhotoSettings customerId={user.id} />
       <CustomerProfileForm fullName={profile?.full_name ?? ""} phone={profile?.phone ?? ""} email={user.email ?? ""} />
     </div>
   </main>;

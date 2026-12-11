@@ -175,7 +175,7 @@ export default async function HandymanDashboard() {
       const { data } = await supabase.rpc("get_booking_review_profile", {
         p_role: "customer", p_context_id: booking.id,
       });
-      return [booking.id, data as { name: string | null; average: number | null; count: number } | null] as const;
+      return [booking.id, data as { name: string | null; average: number | null; count: number; photo_path: string | null } | null] as const;
     })),
   ]);
   const customerByBooking = new Map(customerProfiles);
@@ -254,7 +254,7 @@ export default async function HandymanDashboard() {
           <JobRequirements job={booking} />
           <div className="review-summary">
             <header className="customer-offer-provider">
-              <HandymanProfilePhoto />
+              <HandymanProfilePhoto key={customer?.photo_path ?? ""} path={customer?.photo_path} customer preview />
               <div>
                 <h4><Link href={`/reviews/customer/${booking.id}`}>{customer?.name || "Customer profile"}</Link></h4>
                 {customer && <p>{customer.average === null ? "No reviews yet" : `★ ${customer.average.toFixed(1)} · ${customer.count} ${customer.count === 1 ? "review" : "reviews"}`}</p>}

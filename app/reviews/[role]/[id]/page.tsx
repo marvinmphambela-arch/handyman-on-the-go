@@ -23,7 +23,7 @@ export default async function ReviewProfile({ params }: { params: Promise<{ role
       <section className="request-card">
         {profile ? <>
           <div className="customer-offer-provider">
-            <HandymanProfilePhoto path={profile.photo_path} preview />
+            <HandymanProfilePhoto path={profile.photo_path} customer={role === "customer"} preview />
             <div><h1>{profile.name ?? (role === "handyman" ? "Handyman" : "Customer")}</h1>
               {profile.verified && <p className="customer-offer-verified">Identity verified</p>}</div>
           </div>

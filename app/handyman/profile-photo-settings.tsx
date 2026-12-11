@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import HandymanProfilePhoto, { handymanPhotoBucket } from "@/components/handyman-profile-photo";
+import HandymanProfilePhoto, { customerPhotoBucket, handymanPhotoBucket } from "@/components/handyman-profile-photo";
 import GuidedCamera from "@/components/guided-camera";
 import { createClient } from "@/lib/supabase/client";
 
-export default function ProfilePhotoSettings({ handymanId }: { handymanId: string }) {
+export default function ProfilePhotoSettings(props: { handymanId: string } | { customerId: string }) {
   const router = useRouter();
   const [cameraOpen, setCameraOpen] = useState(false);
-  const path = `${handymanId}/profile`;
+  const customer = "customerId" in props;
+  const path = `${customer ? props.customerId : props.handymanId}/profile`;
+  const bucket = customer ? customerPhotoBucket : handymanPhotoBucket;
   const [revision, setRevision] = useState(0);
   const [hasPhoto, setHasPhoto] = useState<boolean | null>(null);
   const [draft, setDraft] = useState<File | null>(null);
@@ -38,33 +40,35 @@ export default function ProfilePhotoSettings({ handymanId }: { handymanId: strin
     setDraft(file);
   }
 
-  async function save() {
-    if (!draft || busy || hasPhoto !== false) return;
+  async function save(remove = false) {
+    if (busy || (remove ? !customer || !hasPhoto : !draft || hasPhoto === null || (!customer && hasPhoto))) return;
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      const { error: uploadError } = await createClient().storage.from(handymanPhotoBucket)
-        .upload(path, draft, { upsert: false, contentType: draft.type, cacheControl: "0" });
-      if (uploadError) throw uploadError;
-      setHasPhoto(true);
+      const storage = createClient().storage.from(bucket);
+      const result = remove ? await storage.remove([path])
+        : await storage.upload(path, draft!, { upsert: customer, contentType: draft!.type, cacheControl: "0" });
+      if (result.error) throw result.error;
+      setHasPhoto(!remove);
       setDraft(null);
       setRevision(value => value + 1);
-      setMessage("Profile photo confirmed and saved.");
+      setMessage(remove ? "Profile photo removed." : "Profile photo saved.");
       router.refresh();
     } catch {
-      setError("We couldn’t save your photo. If you already have a saved profile photo, contact support to change it.");
+      setError(customer ? "We couldn’t update your photo. Please try again." : "We couldn’t save your photo. If you already have a saved profile photo, contact support to change it.");
     } finally {
       setBusy(false);
     }
   }
 
   return <section className="request-card">
-    <h3>Profile photo</h3>
-    <p className="form-hint">Take or upload a clear photo of your face before you send offers. Customers can see it on your offers and confirmed bookings.</p>
-    <HandymanProfilePhoto key={revision} path={path} onPhotoLoaded={setHasPhoto} />
-    {hasPhoto === true && <p>Your profile photo is locked. <Link href="/support">Contact support to change it</Link>.</p>}
-    {hasPhoto === false && <>
+    <h3>{customer ? "Profile selfie (optional)" : "Profile photo"}</h3>
+    <p className="form-hint">{customer ? "Take a selfie or upload one. Only your selected handyman can see it during an active booking. You can change or remove it anytime." : "Take or upload a clear photo of your face before you send offers. Customers can see it on your offers and confirmed bookings."}</p>
+    <HandymanProfilePhoto key={revision} path={path} customer={customer} onPhotoLoaded={setHasPhoto} />
+    {hasPhoto === true && !customer && <p>Your profile photo is locked. <Link href="/support">Contact support to change it</Link>.</p>}
+    {customer && hasPhoto && <div className="button-row"><button type="button" className="btn btn-outline-dark" disabled={busy} onClick={() => void save(true)}>Remove selfie</button></div>}
+    {hasPhoto !== null && (customer || !hasPhoto) && <>
       <label className="field-label" htmlFor="handyman-profile-photo">Choose a photo</label>
       <input id="handyman-profile-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
         onChange={event => {
@@ -81,7 +85,7 @@ export default function ProfilePhotoSettings({ handymanId }: { handymanId: strin
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {previewUrl && <img src={previewUrl} alt="Profile photo preview" width={120} height={120}
           style={{ objectFit: "cover", borderRadius: 12 }} />}
-        <p>Once confirmed, you’ll need to contact support to change this photo.</p>
+        {!customer && <p>Once confirmed, you’ll need to contact support to change this photo.</p>}
         <div className="button-row">
           <button type="button" className="btn btn-orange" disabled={busy} onClick={() => void save()}>Confirm profile photo</button>
           <button type="button" className="btn btn-outline-dark" disabled={busy} onClick={() => setDraft(null)}>Cancel</button>
