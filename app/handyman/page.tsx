@@ -17,6 +17,7 @@ import JobRadarSearch from "@/components/job-radar-search";
 import InstantWithdrawal from "./instant-withdrawal";
 import SharedNotificationCenter from "@/components/shared-notification-center";
 import JobPhotoGallery from "@/components/job-photo-gallery";
+import HandymanProfilePhoto from "@/components/handyman-profile-photo";
 
 type DashboardJob = Requirements & {
   id: string;
@@ -166,9 +167,18 @@ export default async function HandymanDashboard() {
     job.photoUrls = photoUrlsByJob.get(job.id) ?? [];
   }
   const bookings = (bookingsResult.data ?? []) as ActiveBooking[];
-  const { data: bookingAddresses, error: bookingAddressError } = bookings.length
-    ? await supabase.rpc("get_private_job_details", { p_job_ids: bookings.map(booking => booking.id) })
-    : { data: [], error: null };
+  const [{ data: bookingAddresses, error: bookingAddressError }, customerProfiles] = await Promise.all([
+    bookings.length
+      ? supabase.rpc("get_private_job_details", { p_job_ids: bookings.map(booking => booking.id) })
+      : { data: [], error: null },
+    Promise.all(bookings.map(async booking => {
+      const { data } = await supabase.rpc("get_booking_review_profile", {
+        p_role: "customer", p_context_id: booking.id,
+      });
+      return [booking.id, data as { name: string | null; average: number | null; count: number } | null] as const;
+    })),
+  ]);
+  const customerByBooking = new Map(customerProfiles);
   const addressByJob = new Map(
     ((bookingAddresses ?? []) as { job_id: string; street_address: string | null; private_site_notes: string | null }[]).map(row => [row.job_id, row] as const)
   );
@@ -236,23 +246,32 @@ export default async function HandymanDashboard() {
         bookings={<>
 <div className="section-heading" id="my-bookings"><div><div className="eyebrow">YOUR WORK</div><h2>Active bookings ({bookings.length})</h2></div></div>
       {bookings.length === 0 ? <section className="request-card"><p className="privacy-note">No active bookings yet. When a customer accepts your offer, the booking will appear here automatically.</p></section> :
-        <div className="job-list">{bookings.map(booking => <article className="request-card" id={`booking-${booking.id}`} key={booking.id}>
+        <div className="job-list">{bookings.map(booking => {
+          const customer = customerByBooking.get(booking.id);
+          return <article className="request-card" id={`booking-${booking.id}`} key={booking.id}>
           <div className="eyebrow"><StatusBadge status={booking.safety_review_pending ? "under_review" : booking.status} /> · <span className="capitalize">{booking.urgency}</span></div>
           <h2>{booking.title}</h2><div className={`payment-method-badge ${booking.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{booking.payment_method === "platform" ? "💳" : "🤝"}</span><span>{booking.payment_method === "platform" ? "Platform Payment" : booking.payment_method === "direct_eft" ? "Direct payment" : "Payment method not recorded"}</span></div><p>{booking.description}</p>
           <JobRequirements job={booking} />
           <div className="review-summary">
+            <header className="customer-offer-provider">
+              <HandymanProfilePhoto />
+              <div>
+                <h4><Link href={`/reviews/customer/${booking.id}`}>{customer?.name || "Customer profile"}</Link></h4>
+                {customer && <p>{customer.average === null ? "No reviews yet" : `★ ${customer.average.toFixed(1)} · ${customer.count} ${customer.count === 1 ? "review" : "reviews"}`}</p>}
+              </div>
+            </header>
             <div className="review-row"><small>EXACT JOB ADDRESS</small><b>{bookingAddressError ? "Couldn’t load the job address." : addressByJob.get(booking.id)?.street_address || "The customer has not supplied a street address."}</b>{addressByJob.get(booking.id)?.private_site_notes && <p style={{ whiteSpace: "pre-wrap" }}>{addressByJob.get(booking.id)?.private_site_notes}</p>}</div>
             <div className="review-row"><small>AREA</small><b>{booking.suburb ? booking.suburb + ", " : ""}{booking.city}</b></div>
           </div>
           <div className="button-row customer-job-actions">
             {!booking.safety_review_pending && <Link href={`/support?safety=${booking.id}`} className="btn btn-safety">Safety concern</Link>}
-            <Link href={`/reviews/customer/${booking.id}`} className="btn btn-outline-dark">View customer profile</Link>
             <Link href={`/support?job=${booking.id}`} className="btn btn-navy">Get help with this booking</Link>
           </div>
           <p className="privacy-note">This address is visible only because your offer was accepted for this booking. Keep it private.</p>
           {booking.safety_review_pending ? <p className="privacy-note">This booking is paused. Only HGO support can resume or cancel it.</p>
             : booking.status === "in_progress" ? <p className="success-note">Work is marked as in progress.</p> : booking.handyman_en_route_at ? <><p className="success-note">You marked yourself as on the way at {new Date(booking.handyman_en_route_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}.</p>{booking.handyman_arrived_at ? <p className="success-note">Waiting for the customer to confirm your arrival.</p> : <StartWorkButton jobId={booking.id} />}</> : <MarkEnRouteButton jobId={booking.id} />}
-        </article>)}</div>}
+        </article>;
+        })}</div>}
       <div className="section-heading"><div><div className="eyebrow">PREVIOUS OFFERS</div><h2>Previous offers ({rejectedJobs.length})</h2></div></div>
       {rejectedJobs.length === 0 ? <section className="request-card"><p className="privacy-note">Jobs you decline will be listed here for your reference.</p></section> :
         <div className="job-list">{rejectedJobs.map(job => {
