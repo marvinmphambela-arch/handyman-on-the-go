@@ -64,10 +64,10 @@ export default function InstallHgo({ className, showIcon = false }: { className:
     }
   }
 
-  if (installed || !platform) return null;
+  if (installed) return null;
 
   return <>
-    <button type="button" className={className} onClick={install} disabled={busy}>{showIcon && <Download size={17} aria-hidden="true" />}Install HGO</button>
+    <button type="button" className={`install-hgo-trigger ${className}`} onClick={install} disabled={busy}>{showIcon && <Download size={17} aria-hidden="true" />}Install HGO</button>
     <dialog ref={dialog} className="install-hgo-dialog" aria-labelledby={titleId}>
       <h2 id={titleId}>Install Handyman on the Go</h2>
       {platform === "apple" ? <ol>

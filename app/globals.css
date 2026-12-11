@@ -1126,6 +1126,11 @@ a.support-safety-badge:hover {
 .hero-install {
   margin-top: 12px;
 }
+@media (display-mode: standalone) {
+  .install-hgo-trigger {
+    display: none !important;
+  }
+}
 .install-hgo-dialog {
   width: min(440px, calc(100% - 32px));
   max-height: calc(100% - 32px);
