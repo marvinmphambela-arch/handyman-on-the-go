@@ -338,7 +338,6 @@ export default async function HandymanDashboard() {
     </div>
     <div className="button-row">
       <Link href={`/reviews/customer/${item.job_id}`} className="btn btn-outline-dark">View customer profile</Link>
-      <Link href={`/handyman/rating/${item.job_id}`} className="btn btn-outline-dark">Rate customer</Link>
     </div>
     <details className="earnings-details earnings-breakdown">
       <summary>View earnings breakdown</summary>
