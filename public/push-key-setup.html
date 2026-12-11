@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en-ZA">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Device alert setup · Handyman on the Go</title>
+<style>
+body{max-width:42rem;margin:3rem auto;padding:0 1rem;font:1rem system-ui;color:#142c40;background:#f7f8f7}
+label{display:block;margin:1rem 0;font-weight:600}input{display:block;box-sizing:border-box;width:100%;padding:.7rem;margin-top:.35rem;font:1rem monospace}
+button{padding:.7rem 1rem;font:inherit;border-radius:.5rem;border:0;background:#142c40;color:white}label button{margin-top:.45rem}
+</style>
+<h1>Device alert setup</h1>
+<p>Keys are generated on this device. This page does not send or save them. Keep the private key and token in your password manager before leaving.</p>
+<button id="generate" type="button">Generate keys</button>
+<div id="keys" hidden>
+  <label>WEB_PUSH_PUBLIC_KEY<input id="public-key" readonly><button type="button" data-copy="public-key">Copy public key</button></label>
+  <label>WEB_PUSH_PRIVATE_KEY<input id="private-key" type="password" readonly><button type="button" data-copy="private-key">Copy private key</button></label>
+  <label>WEB_PUSH_DELIVERY_TOKEN<input id="delivery-token" type="password" readonly><button type="button" data-copy="delivery-token">Copy delivery token</button></label>
+</div>
+<p id="status" role="status"></p>
+<script>
+const status = document.getElementById("status");
+const generate = document.getElementById("generate");
+generate.addEventListener("click", async () => {
+  generate.disabled = true;
+  try {
+    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const publicBytes = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+    const privateKey = await crypto.subtle.exportKey("jwk", pair.privateKey);
+    const token = crypto.getRandomValues(new Uint8Array(32));
+    document.getElementById("public-key").value = btoa(String.fromCharCode(...publicBytes))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    document.getElementById("private-key").value = privateKey.d;
+    document.getElementById("delivery-token").value = Array.from(token, byte => byte.toString(16).padStart(2, "0")).join("");
+    document.getElementById("keys").hidden = false;
+    status.textContent = "Keys generated. Keep this tab open while you copy them.";
+  } catch {
+    status.textContent = "Key generation failed. Open this page in Safari over HTTPS and try again.";
+    generate.disabled = false;
+  }
+});
+document.querySelectorAll("[data-copy]").forEach(button => {
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).value);
+      status.textContent = "Copied. Paste directly into the matching setting.";
+    } catch {
+      status.textContent = "Safari could not copy the value. Check clipboard permissions and try again.";
+    }
+  });
+});
+</script>

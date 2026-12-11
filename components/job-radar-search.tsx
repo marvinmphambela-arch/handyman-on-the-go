@@ -1,5 +1,7 @@
 "use client";
 
+import JobRadarVisual from "./job-radar-visual";
+
 type Props = {
   verificationStatus: string;
   available: boolean;
@@ -9,7 +11,6 @@ type Props = {
 export default function JobRadarSearch({ verificationStatus, available, opportunitiesCount }: Props) {
   const approved = verificationStatus === "approved";
   const hasOpportunities = opportunitiesCount > 0;
-  const searching = approved && available && !hasOpportunities;
 
   if (!approved) {
     const heading = verificationStatus === "under_review" ? "Your documents are under review"
@@ -34,16 +35,6 @@ export default function JobRadarSearch({ verificationStatus, available, opportun
       <p>{hasOpportunities ? "The search is paused while you review the available work below." : "We’re keeping an eye out for new work. You’ll see an opportunity here as soon as one becomes available."}</p>
       {hasOpportunities && <a className="btn btn-orange job-radar-action" href="#new-jobs">View available work</a>}
     </div>
-    <div className="job-radar-visual" aria-hidden="true">
-      <div className="radar-display">
-        <div className="radar-ring radar-ring-outer"></div>
-        <div className="radar-ring radar-ring-middle"></div>
-        <div className="radar-sweep"></div>
-        <span className="radar-dot radar-dot-one"></span>
-        <span className="radar-dot radar-dot-two"></span>
-        <span className="radar-dot radar-dot-three"></span>
-        <div className="radar-center"><span>HGO</span></div>
-      </div>
-    </div>
+    <JobRadarVisual showDots />
   </section>;
 }

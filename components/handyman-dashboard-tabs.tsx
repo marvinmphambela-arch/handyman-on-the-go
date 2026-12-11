@@ -21,12 +21,16 @@ export default function HandymanDashboardTabs({ home, bookings, cancellations, e
 
   useEffect(() => {
     const section = searchParams.get("section");
-    if (section === "earnings" || section === "bookings") setActive(section);
+    if (section === "earnings" || section === "bookings" || section === "profile") setActive(section);
   }, [searchParams]);
 
   useEffect(() => {
-    if (active !== "bookings") return;
     const hash = window.location.hash;
+    if (active === "profile" && hash === "#my-profile") {
+      document.getElementById("my-profile")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    if (active !== "bookings") return;
     if (!hash.startsWith("#booking-")) return;
     const targetId = decodeURIComponent(hash.slice(1));
     const target = document.getElementById(targetId);

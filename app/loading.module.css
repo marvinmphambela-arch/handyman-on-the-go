@@ -1,0 +1,58 @@
+.screen {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--navy);
+}
+
+.screen .logo {
+  width: 100px;
+  height: 100px;
+  border: 1px solid #ffffff34;
+  border-radius: 24px;
+  background: #10283d url("/hgo-home-512.png?v=2") center / contain no-repeat;
+  box-shadow: 0 12px 32px #0003;
+  animation: settle 650ms ease-out both;
+}
+
+@keyframes settle {
+  0% { transform: translateY(-18px) scale(.92); }
+  50% { transform: translateY(5px) scale(1.04); }
+  75% { transform: translateY(-3px) scale(.99); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen .logo {
+    animation: none;
+  }
+}
+
+.startupSplash {
+  display: none;
+}
+
+@media (display-mode: standalone) {
+  .startupSplash {
+    display: grid;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    pointer-events: none;
+    animation: dismissSplash 200ms ease-in 700ms forwards;
+  }
+}
+
+@keyframes dismissSplash {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (display-mode: standalone) and (prefers-reduced-motion: reduce) {
+  .startupSplash {
+    animation: dismissSplash 1ms step-end 700ms forwards;
+  }
+}

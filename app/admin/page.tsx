@@ -5,7 +5,9 @@ import VerificationActions from "./verification-actions";
 import CancellationReviewActions from "./cancellation-review-actions";
 import AccountManagement from "./account-management";
 import JobsBookingsManagement from "./jobs-bookings-management";
+import PayoutsManagement from "./payouts-management";
 import FairPriceCatalogue from "./fairprice-catalogue";
+import AdminSectionNav from "./admin-section-nav";
 
 type Submission = {
   handyman_id: string;
@@ -81,9 +83,10 @@ export default async function AdminDashboard() {
     illustrative: boolean; active: boolean; version: string; updated_at: string;
   }[];
 
-  const [overviewResult, paidPayments] = await Promise.all([
+  const [overviewResult, paidPayments, activeSafetyCases] = await Promise.all([
     supabase.rpc("get_admin_platform_overview"),
-    supabase.from("customer_job_payments").select("amount_zar").eq("status", "paid")
+    supabase.from("customer_job_payments").select("amount_zar").eq("status", "paid"),
+    supabase.from("support_cases").select("id", { count: "exact", head: true }).eq("category", "safety").neq("status", "resolved")
   ]);
   const statsError = overviewResult.error || paidPayments.error;
   const overview = overviewResult.data as {
@@ -126,14 +129,15 @@ export default async function AdminDashboard() {
     ["fairprice", "FairPrice catalogue"],
     ["verification", "Handyman verification"],
     ["cancellations", "Cancellation requests"],
-    ["jobs-bookings", "Jobs & bookings"]
-  ];
+    ["jobs-bookings", "Jobs & bookings"],
+    ["payouts", "Payouts"]
+  ] as const;
 
   return <main className="request-page" style={{ minHeight: "100vh", background: "#f7f8fa" }}>
     <header style={{ background: "#082d59", color: "#fff", borderBottom: "4px solid #f58220" }}>
       <div className="container" style={{ minHeight: 78, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 18, flexWrap: "wrap", paddingTop: 12, paddingBottom: 12 }}>
         <Link className="brand" href="/" style={{ color: "#fff" }}>
-          <span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span>
+          <span className="brand-mark" aria-hidden="true" />
           <span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span>
         </Link>
         <div style={{ textAlign: "right" }}>
@@ -146,14 +150,15 @@ export default async function AdminDashboard() {
     <div className="container" style={{ display: "grid", gridTemplateColumns: "minmax(190px, 225px) minmax(0, 1fr)", gap: 24, alignItems: "start", paddingTop: 28, paddingBottom: 48 }}>
       <aside style={{ background: "#fff", border: "1px solid #dce6f2", borderRadius: 16, padding: 16, boxShadow: "0 8px 24px rgba(8,45,89,.06)", position: "sticky", top: 18 }}>
         <div style={{ fontSize: 10, letterSpacing: "1.5px", fontWeight: 800, color: "#71839a", padding: "4px 10px 12px" }}>ADMIN MENU</div>
-        <nav aria-label="Admin dashboard sections" style={{ display: "grid", gap: 6 }}>
-          {navItems.map(([id, label], index) => <a key={id} href={`#${id}`} style={{
-            textDecoration: "none", borderRadius: 9, padding: "11px 10px",
-            color: index === 0 ? "#fff" : "#17385f",
-            background: index === 0 ? "#0866c6" : "transparent",
-            fontWeight: 700, fontSize: 13
-          }}>{label}</a>)}
-        </nav>
+        <AdminSectionNav items={navItems} />
+        <div className="button-row">
+          <Link href="/admin/revenue" className="btn btn-outline-dark">Revenue</Link>
+          <Link href="/support" className="btn btn-outline-dark">Support queue</Link>
+          {activeSafetyCases.error ? <p className="form-error" role="alert">Safety count unavailable.</p>
+            : <Link href="/support?status=safety" className={(activeSafetyCases.count ?? 0) > 0 ? "support-safety-badge" : "btn btn-outline-dark"}>
+              Active safety concerns ({activeSafetyCases.count ?? 0})
+            </Link>}
+        </div>
         <div style={{ borderTop: "1px solid #e6edf5", marginTop: 16, padding: "16px 10px 4px" }}>
           <div style={{ color: "#0b3768", fontWeight: 750, fontSize: 13 }}>Admin access</div>
           <div style={{ color: "#71839a", fontSize: 12, marginTop: 3 }}>Authorised personnel only</div>
@@ -237,10 +242,16 @@ export default async function AdminDashboard() {
             </article>;
           })}
         </AdminSection>
+        <AdminSection id="payouts" eyebrow="07 · PAYOUTS" title="Payouts" description="Search instant and weekly payouts and check their recorded transfer status" accent="#07549a">
+          <PayoutsManagement />
+        </AdminSection>
       </div>
     </div>
     <style>{`
-      .admin-section { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 8px; box-shadow: 0 4px 16px rgba(20,40,70,.045); }
+      .admin-section-nav { display: grid; gap: 6px; }
+      .admin-section-nav a { text-decoration: none; border-radius: 9px; padding: 11px 10px; color: #17385f; font-weight: 700; font-size: 13px; }
+      .admin-section-nav a[aria-current="location"] { color: #fff; background: #0866c6; }
+      .admin-section { scroll-margin-top: 18px; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 8px; box-shadow: 0 4px 16px rgba(20,40,70,.045); }
       .admin-section > summary::-webkit-details-marker { display: none; }
       .admin-section > summary::marker { content: ""; }
       .admin-section[open] > summary { border-radius: 12px 12px 8px 8px !important; }

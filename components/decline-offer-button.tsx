@@ -30,7 +30,7 @@ export default function DeclineOfferButton({ offerId }: { offerId: string }) {
   }
 
   return <div className="decline-offer-action">
-    <button type="button" className="btn btn-secondary" onClick={declineOffer} disabled={busy}>
+    <button type="button" className="btn btn-navy" onClick={declineOffer} disabled={busy}>
       {busy ? "Declining..." : "Decline offer"}
     </button>
     {message && <p className={message.startsWith("Offer declined") ? "success-note" : "form-error"} role="status">{message}</p>}
