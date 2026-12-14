@@ -70,7 +70,9 @@ export default function AuthForm({ mode }: { mode: Mode }) {
       } else {
         const { error: authError } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
         if (authError) throw authError;
-        router.push("/account");
+        const supportCase = new URLSearchParams(window.location.search).get("supportCase");
+        const validSupportCase = supportCase && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(supportCase);
+        router.push(validSupportCase ? `/support?case=${supportCase}` : "/account");
         router.refresh();
       }
     } catch (caught) {
