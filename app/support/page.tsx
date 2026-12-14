@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import CaseForm from "./case-form";
@@ -42,6 +43,8 @@ export default async function SupportPage({ searchParams }: {
   const { data: { user } } = await supabase.auth.getUser();
   const email = process.env.HGO_SUPPORT_EMAIL?.trim();
   const supportEmail = email && /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(email) ? email : null;
+
+  if (!user && caseId) redirect(loginHref);
 
   if (!user) return <main className="request-page">
     <div className="container request-shell"><section className="request-card">
