@@ -218,17 +218,17 @@ export default async function HandymanDashboard() {
         <p>See new opportunities, active bookings and important updates in one place.</p>
         <p className="form-hint">Email verification: <strong>{emailVerified ? "Verified" : "Not verified"}</strong></p>
         <SharedNotificationCenter role="handyman" />
-        <div className="button-row"><Link className="btn btn-dark" href="/handyman/verification">Identity verification</Link></div>
       </div>
 
       <JobRadarSearch
         verificationStatus={profile.verification_status ?? "pending"}
+        hasWorkProfile={Boolean(profile.services?.length && profile.service_areas?.length)}
         available={Boolean(profile.available)}
         opportunitiesCount={opportunities.length}
       />
 <div className="section-heading" id="new-jobs"><div><div className="eyebrow">AVAILABLE WORK</div><h2>New opportunities ({opportunities.length})</h2></div></div>
       {!profile.available && <section className="request-card"><h3>You are marked unavailable.</h3><p>Switch on your availability below to receive matching job opportunities.</p></section>}
-      {profile.available && opportunities.length === 0 && <section className="request-card"><p className="privacy-note">No matching open jobs right now. New requests will appear here automatically.</p></section>}
+      {profile.verification_status === "approved" && profile.available && opportunities.length === 0 && <section className="request-card"><p className="privacy-note">No matching open jobs right now. New requests will appear here automatically.</p></section>}
       {profile.available && opportunities.length > 0 && <div className="job-list">{opportunities.map(job => {
         const category = Array.isArray(job.service_categories) ? job.service_categories[0]?.name : job.service_categories?.name;
         return <article className="request-card" key={job.id}>
@@ -377,6 +377,7 @@ export default async function HandymanDashboard() {
 
 <details className="earnings-details earnings-section-details">
   <summary>Bank account &amp; payout settings</summary>
+  <p className="form-hint">Add your bank details when you’re ready to receive payouts for jobs paid through HGO.</p>
   <HandymanBankAccountForm />
   <p className="privacy-note">Weekly payouts are scheduled for Monday. Your bank details are stored securely.</p>
 </details>

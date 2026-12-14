@@ -227,7 +227,7 @@ export default async function AdminDashboard() {
         </AdminSection>
 
         <AdminSection id="verification" eyebrow="06 · TRUST & SAFETY" title="Handyman Verification" description={`${pending.length} submission(s) awaiting review · identity documents and selfies`} accent="#07549a">
-          <section className="request-card"><div className="eyebrow">REVIEW QUEUE</div><h2>{pending.length} submission{pending.length === 1 ? "" : "s"} awaiting review</h2><p>Review each identity document and separate selfie carefully before making a decision.</p></section>
+          <section className="request-card"><div className="eyebrow">REVIEW QUEUE</div><h2>{pending.length} submission{pending.length === 1 ? "" : "s"} awaiting review</h2><p>Review the identity document and compare the selfie with the photo on the ID before making a decision.</p></section>
           {error && <section className="request-card"><h2>We couldn't load submissions.</h2><p>{error.message}</p></section>}
           {!error && submissions.length === 0 && <section className="request-card completion"><h2>No verification submissions yet.</h2><p>New handyman applications will appear here after they submit their documents.</p></section>}
           {submissions.map(item => {
