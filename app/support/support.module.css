@@ -1,0 +1,81 @@
+.shell > .card + .card {
+  margin-top: 20px;
+}
+
+.card h2 {
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+
+.card :global(.form-hint) {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+
+.filters,
+.pagination {
+  margin: 16px 0;
+}
+
+.pagination:last-child {
+  margin-bottom: 0;
+}
+
+.filters a {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+}
+
+.caseLink,
+.message {
+  display: block;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e6ebe8;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.caseLink {
+  color: var(--navy);
+}
+
+.caseLink:hover,
+.caseLink:focus-visible {
+  border-color: var(--navy);
+  background: #f5f8fa;
+}
+
+.caseMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.messageBody {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.priorityCard {
+  border-color: #e9b4ac;
+}
+
+.priorityCase {
+  border-left: 4px solid #b42318;
+}
+
+.priorityCase > strong {
+  display: block;
+  margin-top: 6px;
+}

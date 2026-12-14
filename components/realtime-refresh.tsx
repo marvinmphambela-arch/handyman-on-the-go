@@ -22,7 +22,19 @@ export default function RealtimeRefresh() {
       })
       .subscribe();
 
+    function refreshVisibleDashboard() {
+      if (!document.hidden) router.refresh();
+    }
+
+    // Keep bookings current if realtime is disconnected or an event is missed.
+    const timer = window.setInterval(refreshVisibleDashboard, 15000);
+    document.addEventListener("visibilitychange", refreshVisibleDashboard);
+    window.addEventListener("online", refreshVisibleDashboard);
+
     return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisibleDashboard);
+      window.removeEventListener("online", refreshVisibleDashboard);
       void supabase.removeChannel(channel);
     };
   }, [router]);

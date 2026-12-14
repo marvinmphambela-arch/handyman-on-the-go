@@ -1,7 +1,11 @@
 "use client";
 
+import { fairPriceGuidanceEnabled } from "@/lib/fairprice-visibility";
+
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import FairPriceGuidance from "../fairprice-guidance";
 
 type Offer = {
   id: string;
@@ -11,7 +15,10 @@ type Offer = {
   status: string;
 };
 
-export default function HandymanOfferForm({ jobId }: { jobId: string }) {
+export default function HandymanOfferForm({ jobId, service, city, suburb, urgency, province, crewSize, hasProfilePhoto }: {
+  hasProfilePhoto: boolean | null;
+  jobId: string; service: string; city: string; suburb: string | null; urgency: string; province: string | null; crewSize: number;
+}) {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState("");
@@ -22,6 +29,8 @@ export default function HandymanOfferForm({ jobId }: { jobId: string }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [photoRequiredByServer, setPhotoRequiredByServer] = useState(false);
+  const needsPhoto = photoRequiredByServer || (hasProfilePhoto === false && (!offer || offer.status === "rejected"));
 
   useEffect(() => {
     let active = true;
@@ -51,8 +60,13 @@ export default function HandymanOfferForm({ jobId }: { jobId: string }) {
     return () => { active = false; };
   }, [jobId]);
 
+  useEffect(() => {
+    if (hasProfilePhoto) setPhotoRequiredByServer(false);
+  }, [hasProfilePhoto]);
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (needsPhoto) return;
     setSaving(true); setError(""); setNotice("");
     const price = Number(amount);
     const eta = Number(arrival);
@@ -74,6 +88,11 @@ export default function HandymanOfferForm({ jobId }: { jobId: string }) {
       ? await supabase.from("job_offers").update({ ...values, ...(offer.status === "rejected" ? { status: "pending" } : {}) }).eq("id", offer.id).eq("status", offer.status).select("id, amount_zar, message, estimated_arrival_minutes, status").single()
       : await supabase.from("job_offers").insert({ job_id: jobId, handyman_id: user.id, ...values, status: "pending" }).select("id, amount_zar, message, estimated_arrival_minutes, status").single();
     if (result.error || !result.data) {
+      if (result.error?.message === "handyman_offer_profile_photo_required") {
+        setPhotoRequiredByServer(true);
+        setSaving(false);
+        return;
+      }
       setError(result.error?.code === "23505"
         ? "You already have an offer on this job. Refresh the page to load it."
         : result.error
@@ -89,16 +108,24 @@ export default function HandymanOfferForm({ jobId }: { jobId: string }) {
   if (loading) return <p className="form-hint">Checking your offer…</p>;
   if (offer && !["pending", "rejected"].includes(offer.status)) return <p className="privacy-note">Your offer is currently {offer.status}. It can no longer be edited here.</p>;
 
+  if (needsPhoto) return <div className="offer-form">
+    <h3>Add a profile photo to send offers</h3>
+    <p className="form-hint">Use a clear photo of your face so customers can recognise you.</p>
+    <Link className="btn btn-navy" href="/handyman?section=profile#my-profile">Add profile photo</Link>
+  </div>;
+
   return <form className="offer-form" onSubmit={submit}>
     <h3>{offer?.status === "rejected" ? "Revise your offer" : offer ? "Update your offer" : "Make an offer"}</h3>
     {offer?.status === "rejected" && <p className="form-hint">Your previous offer was declined. You can change your price or details and send a revised offer while this job remains open.</p>}
     <p className="form-hint">Access Wallet balance: <strong>R{walletBalance.toLocaleString("en-ZA")}</strong>. You need at least R10 to submit an offer.</p>
     {pendingCommission > 0 && <p className="form-error" role="alert">You have R{pendingCommission.toLocaleString("en-ZA")} in outstanding commission. Top up your Access Wallet to settle it before submitting another offer.</p>}
     {walletBalance < 10 && pendingCommission === 0 && <p className="form-error" role="alert">Your Access Wallet is below R10. Top up your wallet in the Earnings tab before submitting an offer.</p>}
+    {fairPriceGuidanceEnabled && <FairPriceGuidance service={service} city={city} suburb={suburb} urgency={urgency} province={province} />}
     <label className="field-label" htmlFor={`offer-price-${jobId}`}>Your price (R)</label>
     <input id={`offer-price-${jobId}`} type="number" min="1" step="1" required value={amount} onChange={e => setAmount(e.target.value)} placeholder="e.g. 650" />
-    <label className="field-label" htmlFor={`offer-message-${jobId}`}>Message to the customer (optional)</label>
-    <textarea id={`offer-message-${jobId}`} rows={3} maxLength={500} value={message} onChange={e => setMessage(e.target.value)} placeholder="Briefly explain what your price includes." />
+    {crewSize > 1 && <p className="form-hint">Quote for the whole job and say how many people you’ll bring and which skills your crew can cover.</p>}
+    <label className="field-label" htmlFor={`offer-message-${jobId}`}>What does your quote include? (optional)</label>
+    <textarea id={`offer-message-${jobId}`} rows={3} maxLength={500} value={message} onChange={e => setMessage(e.target.value)} placeholder="Describe the work included and clarify whether materials or call-out charges are included." />
     <label className="field-label" htmlFor={`offer-arrival-${jobId}`}>Estimated arrival</label>
     <select className="choice-select" id={`offer-arrival-${jobId}`} required value={arrival} onChange={e => setArrival(e.target.value)}>
       <option value="15">15 minutes</option>

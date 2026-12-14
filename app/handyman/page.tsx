@@ -1,6 +1,9 @@
+import InstallHgo from "@/components/install-hgo";
+import JobRequirements, { type JobRequirements as Requirements } from "@/components/job-requirements";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import ProfilePhotoSettings from "./profile-photo-settings";
 import HandymanProfileForm from "./profile-form";
 import HandymanOfferForm from "./offer-form";
 import MarkEnRouteButton from "@/components/mark-en-route-button";
@@ -14,13 +17,15 @@ import JobRadarSearch from "@/components/job-radar-search";
 import InstantWithdrawal from "./instant-withdrawal";
 import SharedNotificationCenter from "@/components/shared-notification-center";
 import JobPhotoGallery from "@/components/job-photo-gallery";
+import HandymanProfilePhoto from "@/components/handyman-profile-photo";
 
-type DashboardJob = {
+type DashboardJob = Requirements & {
   id: string;
   title: string;
   description: string;
   suburb: string | null;
   city: string;
+  province: string | null;
   urgency: string;
   payment_method: string | null;
   created_at: string;
@@ -28,17 +33,18 @@ type DashboardJob = {
   photoUrls?: string[];
 };
 
-type ActiveBooking = {
+type ActiveBooking = Requirements & {
+  safety_review_pending: boolean;
   id: string;
   title: string;
   description: string;
-  street_address: string | null;
   suburb: string | null;
   city: string;
   urgency: string;
   status: string;
   payment_method: string | null;
   handyman_en_route_at: string | null;
+  handyman_arrived_at: string | null;
   created_at: string;
 };
 
@@ -102,9 +108,9 @@ export default async function HandymanDashboard() {
 
   if (profile?.role !== "handyman") redirect("/account");
 
-  const [opportunitiesResult, rejectedOffersResult, bookingsResult, notificationsResult, walletResult, walletTransactionsResult, earningsResult, payoutsResult, carryforwardsResult, earningsSummaryResult] = await Promise.all([
+  const [opportunitiesResult, rejectedOffersResult, bookingsResult, notificationsResult, walletResult, walletTransactionsResult, earningsResult, payoutsResult, carryforwardsResult, earningsSummaryResult, profilePhotoResult] = await Promise.all([
     supabase.from("jobs")
-      .select("id, title, description, suburb, city, urgency, payment_method, created_at, service_categories(name)")
+      .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, province, urgency, payment_method, created_at, service_categories(name)")
       .eq("status", "open")
       .order("created_at", { ascending: false }),
     supabase.from("job_offers")
@@ -112,7 +118,7 @@ export default async function HandymanDashboard() {
       .eq("handyman_id", user.id)
       .eq("status", "rejected"),
     supabase.from("jobs")
-      .select("id, title, description, street_address, suburb, city, urgency, status, payment_method, handyman_en_route_at, created_at")
+      .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, urgency, status, payment_method, safety_review_pending, handyman_en_route_at, handyman_arrived_at, created_at")
       .in("status", ["confirmed", "in_progress"])
       .order("created_at", { ascending: false }),
     supabase.from("handyman_notifications")
@@ -124,13 +130,17 @@ export default async function HandymanDashboard() {
     supabase.from("handyman_earnings").select("id, job_id, labour_amount_zar, commission_total_zar, commission_wallet_amount_zar, commission_shortfall_zar, commission_carryforward_deducted_zar, commission_amount_zar, net_earnings_zar, payment_method, status, completed_at").eq("handyman_id", user.id).order("completed_at", { ascending: false }).limit(20),
     supabase.from("handyman_payout_requests").select("id, payout_type, gross_amount_zar, fee_amount_zar, net_amount_zar, status, requested_at").eq("handyman_id", user.id).order("requested_at", { ascending: false }).limit(10),
     supabase.from("handyman_commission_carryforwards").select("remaining_amount_zar").eq("handyman_id", user.id).gt("remaining_amount_zar", 0),
-    supabase.rpc("get_handyman_earnings_summary", { p_handyman_id: user.id })
+    supabase.rpc("get_handyman_earnings_summary", { p_handyman_id: user.id }),
+    supabase.storage.from("handyman-profile-photos").list(user.id, { search: "profile" })
   ]);
+
+  const hasProfilePhoto = profilePhotoResult.error ? null
+    : (profilePhotoResult.data ?? []).some(photo => photo.name === "profile" && photo.id !== null);
 
   const rejectedJobIds = [...new Set((rejectedOffersResult.data ?? []).map(offer => offer.job_id))];
   const rejectedJobsResult = rejectedJobIds.length > 0
     ? await supabase.from("jobs")
-        .select("id, title, description, suburb, city, urgency, created_at, service_categories(name)")
+        .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, province, urgency, created_at, service_categories(name)")
         .in("id", rejectedJobIds)
         .order("created_at", { ascending: false })
     : { data: [] as DashboardJob[] };
@@ -157,6 +167,21 @@ export default async function HandymanDashboard() {
     job.photoUrls = photoUrlsByJob.get(job.id) ?? [];
   }
   const bookings = (bookingsResult.data ?? []) as ActiveBooking[];
+  const [{ data: bookingAddresses, error: bookingAddressError }, customerProfiles] = await Promise.all([
+    bookings.length
+      ? supabase.rpc("get_private_job_details", { p_job_ids: bookings.map(booking => booking.id) })
+      : { data: [], error: null },
+    Promise.all(bookings.map(async booking => {
+      const { data } = await supabase.rpc("get_booking_review_profile", {
+        p_role: "customer", p_context_id: booking.id,
+      });
+      return [booking.id, data as { name: string | null; average: number | null; count: number; photo_path: string | null } | null] as const;
+    })),
+  ]);
+  const customerByBooking = new Map(customerProfiles);
+  const addressByJob = new Map(
+    ((bookingAddresses ?? []) as { job_id: string; street_address: string | null; private_site_notes: string | null }[]).map(row => [row.job_id, row] as const)
+  );
   const notifications = (notificationsResult.data ?? []) as HandymanNotification[];
   const accessWalletBalance = walletResult.data?.balance_zar ?? 0;
   const walletTransactions = (walletTransactionsResult.data ?? []) as WalletTransaction[];
@@ -177,9 +202,12 @@ export default async function HandymanDashboard() {
 
   return <main className="request-page">
     <RealtimeRefresh />
-    <header className="request-nav"><div className="container request-nav-inner">
-      <Link className="brand" href="/"><span className="brand-mark"><span className="brand-monogram">HGO</span><span className="brand-underline"/></span><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
-      <Link href="/account" className="back-link">My account</Link>
+    <header className="request-nav"><div className="container request-nav-inner dashboard-nav">
+      <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true" /><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
+      <div className="dashboard-nav-actions">
+        <InstallHgo className="btn btn-outline-dark" />
+        <Link href="/support" className="btn btn-outline-dark">Get help</Link>
+      </div>
     </div></header>
     <div className="container request-shell">
       <HandymanDashboardTabs
@@ -206,27 +234,44 @@ export default async function HandymanDashboard() {
         return <article className="request-card" key={job.id}>
           <div className="eyebrow">{category ?? "Home service"} · <span className="capitalize">{job.urgency}</span></div>
           <h3>{job.title}</h3>
-          <div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🏦"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : "Direct EFT"}</span></div><p>{job.description}</p>
+          <JobRequirements job={job} />
+          <div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🤝"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : "Direct payment"}</span></div><p>{job.description}</p>
           {job.photoUrls && job.photoUrls.length > 0 && <JobPhotoGallery photos={job.photoUrls} />}
           <p className="form-hint">{job.suburb ? job.suburb + ", " : ""}{job.city}</p>
           <p className="privacy-note">Customer contact details and exact street address are hidden to protect privacy.</p>
-          <HandymanOfferForm jobId={job.id} />
+          <HandymanOfferForm hasProfilePhoto={hasProfilePhoto} jobId={job.id} service={category ?? ""} city={job.city} suburb={job.suburb} urgency={job.urgency} province={job.province} crewSize={job.crew_size} />
         </article>;
       })}</div>}
         </>}
         bookings={<>
 <div className="section-heading" id="my-bookings"><div><div className="eyebrow">YOUR WORK</div><h2>Active bookings ({bookings.length})</h2></div></div>
       {bookings.length === 0 ? <section className="request-card"><p className="privacy-note">No active bookings yet. When a customer accepts your offer, the booking will appear here automatically.</p></section> :
-        <div className="job-list">{bookings.map(booking => <article className="request-card" id={`booking-${booking.id}`} key={booking.id}>
-          <div className="eyebrow"><StatusBadge status={booking.status} /> · <span className="capitalize">{booking.urgency}</span></div>
-          <h2>{booking.title}</h2><div className={`payment-method-badge ${booking.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{booking.payment_method === "platform" ? "💳" : "🏦"}</span><span>{booking.payment_method === "platform" ? "Platform Payment" : booking.payment_method === "direct_eft" ? "Direct EFT" : "Payment method not recorded"}</span></div><p>{booking.description}</p>
+        <div className="job-list">{bookings.map(booking => {
+          const customer = customerByBooking.get(booking.id);
+          return <article className="request-card" id={`booking-${booking.id}`} key={booking.id}>
+          <div className="eyebrow"><StatusBadge status={booking.safety_review_pending ? "under_review" : booking.status} /> · <span className="capitalize">{booking.urgency}</span></div>
+          <h2>{booking.title}</h2><div className={`payment-method-badge ${booking.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{booking.payment_method === "platform" ? "💳" : "🤝"}</span><span>{booking.payment_method === "platform" ? "Platform Payment" : booking.payment_method === "direct_eft" ? "Direct payment" : "Payment method not recorded"}</span></div><p>{booking.description}</p>
+          <JobRequirements job={booking} />
           <div className="review-summary">
-            <div className="review-row"><small>EXACT JOB ADDRESS</small><b>{booking.street_address || "The customer has not supplied a street address."}</b></div>
+            <header className="customer-offer-provider">
+              <HandymanProfilePhoto key={customer?.photo_path ?? ""} path={customer?.photo_path} customer preview />
+              <div>
+                <h4><Link href={`/reviews/customer/${booking.id}`}>{customer?.name || "Customer profile"}</Link></h4>
+                {customer && <p>{customer.average === null ? "No reviews yet" : `★ ${customer.average.toFixed(1)} · ${customer.count} ${customer.count === 1 ? "review" : "reviews"}`}</p>}
+              </div>
+            </header>
+            <div className="review-row"><small>EXACT JOB ADDRESS</small><b>{bookingAddressError ? "Couldn’t load the job address." : addressByJob.get(booking.id)?.street_address || "The customer has not supplied a street address."}</b>{addressByJob.get(booking.id)?.private_site_notes && <p style={{ whiteSpace: "pre-wrap" }}>{addressByJob.get(booking.id)?.private_site_notes}</p>}</div>
             <div className="review-row"><small>AREA</small><b>{booking.suburb ? booking.suburb + ", " : ""}{booking.city}</b></div>
           </div>
+          <div className="button-row customer-job-actions">
+            {!booking.safety_review_pending && <Link href={`/support?safety=${booking.id}`} className="btn btn-safety">Safety concern</Link>}
+            <Link href={`/support?job=${booking.id}`} className="btn btn-navy">Get help with this booking</Link>
+          </div>
           <p className="privacy-note">This address is visible only because your offer was accepted for this booking. Keep it private.</p>
-          {booking.status === "in_progress" ? <p className="success-note">Work is marked as in progress.</p> : booking.handyman_en_route_at ? <><p className="success-note">You marked yourself as on the way at {new Date(booking.handyman_en_route_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}.</p><StartWorkButton jobId={booking.id} /></> : <MarkEnRouteButton jobId={booking.id} />}
-        </article>)}</div>}
+          {booking.safety_review_pending ? <p className="privacy-note">This booking is paused. Only HGO support can resume or cancel it.</p>
+            : booking.status === "in_progress" ? <p className="success-note">Work is marked as in progress.</p> : booking.handyman_en_route_at ? <><p className="success-note">You marked yourself as on the way at {new Date(booking.handyman_en_route_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}.</p>{booking.handyman_arrived_at ? <p className="success-note">Waiting for the customer to confirm your arrival.</p> : <StartWorkButton jobId={booking.id} />}</> : <MarkEnRouteButton jobId={booking.id} />}
+        </article>;
+        })}</div>}
       <div className="section-heading"><div><div className="eyebrow">PREVIOUS OFFERS</div><h2>Previous offers ({rejectedJobs.length})</h2></div></div>
       {rejectedJobs.length === 0 ? <section className="request-card"><p className="privacy-note">Jobs you decline will be listed here for your reference.</p></section> :
         <div className="job-list">{rejectedJobs.map(job => {
@@ -310,6 +355,9 @@ export default async function HandymanDashboard() {
       <div><b>{new Date(item.completed_at).toLocaleDateString("en-ZA", { dateStyle:"medium" })}</b><small>{item.payment_method === "direct_eft" ? "Direct payment" : "Platform payment"} · <span className="capitalize">{item.status.replaceAll("_", " ")}</span></small></div>
       <strong>R{item.net_earnings_zar.toLocaleString("en-ZA")}</strong>
     </div>
+    <div className="button-row">
+      <Link href={`/reviews/customer/${item.job_id}`} className="btn btn-outline-dark">View customer profile</Link>
+    </div>
     <details className="earnings-details earnings-breakdown">
       <summary>View earnings breakdown</summary>
       <div className="earnings-compact-row"><span>Labour</span><b>R{item.labour_amount_zar.toLocaleString("en-ZA")}</b></div>
@@ -323,7 +371,7 @@ export default async function HandymanDashboard() {
   {payouts.length === 0 ? <p className="privacy-note">No payout requests yet.</p> : payouts.map(item => <div className="earnings-compact-row" key={item.id}>
     <span>{item.payout_type === "instant" ? "Instant withdrawal" : "Weekly payout"}<small>{new Date(item.requested_at).toLocaleString("en-ZA", { dateStyle:"medium", timeStyle:"short" })}</small></span>
     <b>R{item.net_amount_zar.toLocaleString("en-ZA")}<small className="capitalize">{item.status.replaceAll("_", " ")}</small></b>
-    <details className="earnings-details earnings-breakdown"><summary>Details</summary><small>Gross R{item.gross_amount_zar.toLocaleString("en-ZA")} · Fee R{item.fee_amount_zar.toLocaleString("en-ZA")}</small></details>
+    <details className="earnings-details earnings-breakdown"><summary>Details</summary><small>Gross R{item.gross_amount_zar.toLocaleString("en-ZA")} · Fee R{item.fee_amount_zar.toLocaleString("en-ZA")}</small><div className="context-help"><Link href={`/support?payout=${item.id}`} className="btn btn-navy">Get help with this payout</Link></div></details>
   </div>)}
 </details>
 
@@ -335,6 +383,7 @@ export default async function HandymanDashboard() {
         </>}
         profile={<>
 <div className="section-heading" id="my-profile"><div><div className="eyebrow">YOUR PROFILE</div><h2>Professional details</h2></div></div>
+      <ProfilePhotoSettings handymanId={user.id} />
       <HandymanProfileForm profile={profile} />
         </>}
       />

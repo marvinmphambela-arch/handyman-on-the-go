@@ -24,6 +24,12 @@ type AdminJob = {
   paid_amount_zar: number | null;
 };
 
+type BookingCancellation = {
+  job_id: string;
+  cancellation_reason: string | null;
+  cancellation_compensation_zar: number | null;
+};
+
 const PAGE_SIZE = 50;
 const STATUS_OPTIONS = [
   ["", "All statuses"],
@@ -47,6 +53,8 @@ export default function JobsBookingsManagement() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [rows, setRows] = useState<AdminJob[]>([]);
+  const [cancellations, setCancellations] = useState<Record<string, BookingCancellation>>({});
+  const [cancellationError, setCancellationError] = useState(false);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -55,6 +63,8 @@ export default function JobsBookingsManagement() {
   const loadJobs = useCallback(async (nextOffset: number, nextSearch: string, nextStatus: string) => {
     setLoading(true);
     setError("");
+    setCancellations({});
+    setCancellationError(false);
     const supabase = createClient();
     const { data, error: searchError } = await supabase.rpc("admin_search_jobs_bookings", {
       p_search: nextSearch || null,
@@ -68,6 +78,16 @@ export default function JobsBookingsManagement() {
       setError(searchError.message);
     } else {
       const results = (data ?? []) as AdminJob[];
+      const cancelledIds = results.filter(job => job.job_status === "cancelled").map(job => job.job_id);
+      if (cancelledIds.length) {
+        const { data: details, error: detailsError } = await supabase.rpc("admin_get_booking_cancellations", {
+          p_job_ids: cancelledIds
+        });
+        setCancellationError(Boolean(detailsError));
+        setCancellations(Object.fromEntries(
+          ((details ?? []) as BookingCancellation[]).map(item => [item.job_id, item])
+        ));
+      }
       setRows(results);
       setHasMore(results.length === PAGE_SIZE);
     }
@@ -94,7 +114,7 @@ export default function JobsBookingsManagement() {
   return <section className="request-card">
     <div className="eyebrow">MARKETPLACE MANAGEMENT</div>
     <h2>Jobs &amp; bookings</h2>
-    <p>Search and inspect jobs, accepted handymen, offers, and payment records. This section is read-only; it does not change bookings or payments.</p>
+    <p>Search and inspect jobs, accepted handymen, offers, payments, and cancellations. This section is read-only; it does not change bookings or payments.</p>
 
     <form onSubmit={applyFilters} style={{ display: "grid", gridTemplateColumns: "minmax(220px, 2fr) minmax(160px, 1fr) auto", gap: 12, alignItems: "end", marginTop: 18 }}>
       <div>
@@ -114,7 +134,9 @@ export default function JobsBookingsManagement() {
     {loading && <p className="form-hint" style={{ marginTop: 16 }}>Loading jobs and bookings...</p>}
     {!loading && !error && <div style={{ display: "grid", gap: 12, marginTop: 18 }}>
       <p className="form-hint">Showing {rows.length ? offset + 1 : 0}–{offset + rows.length}. Search results are limited to 50 per page.</p>
-      {rows.map(job => <article key={job.job_id} style={{ border: "1px solid #e7e7e7", borderRadius: 12, padding: 16 }}>
+      {rows.map(job => {
+        const cancellation = cancellations[job.job_id];
+        return <article key={job.job_id} style={{ border: "1px solid #e7e7e7", borderRadius: 12, padding: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
           <div>
             <div className="eyebrow">{(job.job_status || "unknown").replaceAll("_", " ")}</div>
@@ -131,10 +153,18 @@ export default function JobsBookingsManagement() {
           <div><div className="eyebrow">CUSTOMER</div><div>{job.customer_name || "Not available"}</div><div className="form-hint">{job.customer_phone || "No phone"}</div></div>
           <div><div className="eyebrow">HANDYMAN</div><div>{job.handyman_name || "Not assigned"}</div><div className="form-hint">{job.handyman_phone || "No phone"}</div></div>
           <div><div className="eyebrow">SERVICE &amp; LOCATION</div><div>{job.service_category || "Uncategorised"}</div><div className="form-hint">{[job.suburb, job.city, job.province].filter(Boolean).join(", ") || "Location not available"}</div></div>
-          <div><div className="eyebrow">OFFERS &amp; PAYMENT</div><div>{job.offer_count ?? 0} offer(s)</div><div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🏦"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : job.payment_method === "direct_eft" ? "Direct EFT" : "Not recorded"}</span></div><div className="form-hint">Payment: {job.payment_status || "No payment record"}</div><div className="form-hint">Paid: {money(job.paid_amount_zar)}</div></div>
+          <div><div className="eyebrow">OFFERS &amp; PAYMENT</div><div>{job.offer_count ?? 0} offer(s)</div><div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🤝"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : job.payment_method === "direct_eft" ? "Direct payment" : "Not recorded"}</span></div><div className="form-hint">Payment: {job.payment_status || "No payment record"}</div><div className="form-hint">Paid: {money(job.paid_amount_zar)}</div></div>
         </div>
+        {job.job_status === "cancelled" && <div className="review-summary" style={{ marginTop: 12 }}>
+          <strong>Cancellation</strong>
+          {cancellation ? <>
+            <div><b>Reason</b><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{cancellation.cancellation_reason?.trim() || "No reason recorded"}</p></div>
+            <div><b>Recorded travel compensation</b><p>{cancellation.cancellation_compensation_zar == null ? "Not recorded" : money(cancellation.cancellation_compensation_zar)}</p></div>
+          </> : <p className="form-hint">{cancellationError ? "Cancellation details could not be loaded." : "Cancellation details are unavailable."}</p>}
+        </div>}
         <p className="form-hint" style={{ marginBottom: 0 }}>Posted {new Date(job.created_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}</p>
-      </article>)}
+      </article>;
+      })}
       {rows.length === 0 && <p className="form-hint">No jobs or bookings match these search criteria.</p>}
       <div className="button-row" style={{ justifyContent: "space-between", alignItems: "center" }}>
         <button type="button" className="btn btn-outline-dark" disabled={offset === 0 || loading} onClick={() => changePage(Math.max(0, offset - PAGE_SIZE))}>Previous</button>

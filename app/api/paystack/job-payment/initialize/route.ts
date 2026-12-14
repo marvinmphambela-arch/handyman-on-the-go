@@ -29,12 +29,15 @@ export async function POST(request: Request) {
 
     const admin = createAdminClient();
     const { data: job, error: jobError } = await admin.from("jobs")
-      .select("id, customer_id, status")
+      .select("id, customer_id, status, safety_review_pending")
       .eq("id", jobId)
       .maybeSingle();
     if (jobError) throw jobError;
     if (!job || job.customer_id !== user.id) {
       return NextResponse.json({ error: "This job was not found under your account." }, { status: 404 });
+    }
+    if (job.safety_review_pending) {
+      return NextResponse.json({ error: "This booking is under review. Contact HGO support." }, { status: 409 });
     }
     if (job.status !== "in_progress") {
       return NextResponse.json({ error: "Payment can only be started after the job is in progress." }, { status: 409 });
@@ -78,6 +81,9 @@ export async function POST(request: Request) {
       payment_reference: reference,
       status: "pending"
     });
+    if (insertError?.code === "HG002") {
+      return NextResponse.json({ error: "This booking is under review. Contact HGO support." }, { status: 409 });
+    }
     if (insertError) throw insertError;
 
     const callbackUrl = new URL("/api/paystack/job-payment/callback", siteUrl).toString();

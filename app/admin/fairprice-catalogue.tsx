@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import FairPriceProposals from "./fairprice-proposals";
 
 type Category = { id: string; name: string };
 type Rate = {
@@ -96,6 +97,7 @@ export default function FairPriceCatalogue({ categories, initialRates, loadError
     <div className="eyebrow">VERIFIED PRICING CONTROLS</div>
     <h2>FairPrice Catalogue</h2>
     <p>Configure service rates by region and complexity. New or edited entries are always saved inactive. Only verified entries can be activated.</p>
+    <FairPriceProposals />
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="success-note" role="status">{notice}</p>}
     <form onSubmit={save} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, marginTop: 18 }}>

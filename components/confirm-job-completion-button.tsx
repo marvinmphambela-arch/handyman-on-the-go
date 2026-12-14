@@ -6,13 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 
 type PaymentMethod = "direct_eft" | "platform";
 
-type CompletionResult = {
-  already_completed?: boolean;
-};
-
 export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { jobId: string; paymentMethod: PaymentMethod }) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -23,18 +18,16 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
 
   async function finishCompletion(method: PaymentMethod) {
     if (busy || paymentNeedsReview) return;
-    const paymentLabel = method === "direct_eft" ? "direct EFT" : "Paystack";
-    const confirmed = window.confirm(
-      `Confirm that this job is complete and the customer has paid by ${paymentLabel}? The platform commission is taken from the handyman's Access Wallet first. Any remaining Direct EFT shortfall is recovered from a future verified Access Wallet top-up or platform-held job earnings, whichever happens first.`
-    );
+    const confirmed = window.confirm(method === "direct_eft"
+      ? "Confirm that the work is complete and you’ve paid the handyman directly?"
+      : "Your payment has been verified. Confirm that the work is complete?");
     if (!confirmed) return;
 
     setBusy(true);
     setError("");
-    setMessage("");
 
     const supabase = createClient();
-    const { data, error: rpcError } = await supabase.rpc("customer_confirm_job_completion", {
+    const { error: rpcError } = await supabase.rpc("customer_confirm_job_completion", {
       p_job_id: jobId,
       p_payment_method: method
     });
@@ -45,11 +38,7 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
       return;
     }
 
-    const result = (data ?? {}) as CompletionResult;
-    if (result.already_completed) {
-      setMessage("This job is already marked as completed.");
-    }
-    router.refresh();
+    router.replace(`/account/rating/${jobId}`);
   }
 
   async function handleAction() {
@@ -66,7 +55,6 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
 
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       const response = await fetch("/api/paystack/job-payment/initialize", {
         method: "POST",
@@ -99,11 +87,11 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
       <div className="eyebrow">CONFIRM COMPLETION</div>
       <h3>Has the work been completed and paid for?</h3>
       <p className="form-hint">
-        Confirm only after the handyman has finished the work. For platform payments, you will pay the accepted offer amount securely through Paystack first. The customer never pays an extra commission.
+        Confirm after the handyman has finished the work. For platform payments, pay the agreed amount through Paystack first.
       </p>
       <div className={`payment-method-badge ${paymentMethod === "platform" ? "payment-method-platform" : "payment-method-direct"}`}>
-        <span className="payment-method-icon" aria-hidden="true">{paymentMethod === "platform" ? "💳" : "🏦"}</span>
-        <span>{paymentMethod === "platform" ? "Platform Payment" : "Direct EFT"}</span>
+        <span className="payment-method-icon" aria-hidden="true">{paymentMethod === "platform" ? "💳" : "🤝"}</span>
+        <span>{paymentMethod === "platform" ? "Platform Payment" : "Direct payment"}</span>
       </div>
       <p className="choice-help">This payment method was selected when you posted the job and cannot be changed.</p>
       {paymentMethod === "platform" && paymentVerified && (
@@ -122,7 +110,6 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
         </p>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
-      {message && <p className="success-note" role="status">{message}</p>}
       <button type="button" className="btn btn-orange" onClick={handleAction} disabled={busy || paymentNeedsReview}>
         {busy
           ? paymentMethod === "platform" && !paymentVerified ? "Connecting to Paystack..." : "Confirming..."
