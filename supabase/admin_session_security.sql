@@ -23,7 +23,6 @@ as $$
         and s.created_at > now() - interval '8 hours'
         and coalesce(a.last_active_at, s.created_at) > now() - interval '30 minutes'
     ) then 'reauthenticate'
-    when auth.jwt()->>'aal' is distinct from 'aal2' then 'mfa_required'
     else 'active'
   end;
 $$;

@@ -16,7 +16,6 @@ export default function AdminSessionActivity({ supportCase }: { supportCase?: st
       if (disposed || error) return;
       const query = supportCase ? `?supportCase=${encodeURIComponent(supportCase)}` : "";
       if (data === "reauthenticate") window.location.replace(`/login${query}`);
-      if (data === "mfa_required") window.location.replace(`/admin/mfa${query}`);
       if (data === "not_admin") window.location.replace("/account");
     }
     const recordActivity = () => void checkSession(true);
