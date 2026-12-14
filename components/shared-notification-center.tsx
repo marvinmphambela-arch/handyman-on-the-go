@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type NotificationRow = {
   id: string;
-  recipient_role: "customer" | "handyman";
+  recipient_role: "customer" | "handyman" | "admin";
   job_id: string | null;
   metadata: unknown;
   notification_type: string;
@@ -41,7 +41,7 @@ function timeLabel(value: string) {
   });
 }
 
-export default function SharedNotificationCenter({ role }: { role: "customer" | "handyman" }) {
+export default function SharedNotificationCenter({ role }: { role: "customer" | "handyman" | "admin" }) {
   const router = useRouter();
   const [items, setItems] = useState<NotificationRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -178,13 +178,15 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
           <PushNotificationSettings />
           {error && <p className="shared-notifications-error" role="alert">{error}</p>}
           {loading ? <p className="shared-notifications-empty">Loading your notifications…</p> :
-            items.length === 0 ? <p className="shared-notifications-empty">Offer, booking and support updates will appear here.</p> :
+            items.length === 0 ? <p className="shared-notifications-empty">{role === "admin" ? "New signups and support messages will appear here." : "Offer, booking and support updates will appear here."}</p> :
               <div className="shared-notifications-list">
                 {items.map(item => {
                   const style = styles[item.notification_type] ?? { icon: "🔔", tone: "muted" };
                   const isNewJob = item.notification_type === "new_matching_job";
-                  const caseHref = item.notification_type === "support_reply" ? supportCaseLink(item.metadata) : null;
-                  const href = caseHref ?? (isNewJob
+                  const caseHref = ["support_reply", "admin_support_message"].includes(item.notification_type) ? supportCaseLink(item.metadata) : null;
+                  const href = caseHref ?? (role === "admin"
+                    ? item.notification_type === "admin_support_message" ? "/support" : "/admin#accounts"
+                    : isNewJob
                     ? "/handyman#new-jobs"
                     : item.job_id
                       ? role === "customer"
@@ -220,7 +222,7 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
                               }
                             }
                             if (!item.read_at) void markAsRead(item.id);
-                          }}>{caseHref ? "View reply" : isNewJob ? "View job opportunities" : "View booking"}</Link>
+                          }}>{role === "admin" ? item.notification_type === "admin_support_message" ? "Open support case" : "View accounts" : caseHref ? "View reply" : isNewJob ? "View job opportunities" : "View booking"}</Link>
                           {!item.read_at && <button type="button" onClick={() => void markAsRead(item.id)}>Mark as read</button>}
                         </div>
                       </div>

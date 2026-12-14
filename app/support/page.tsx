@@ -1,5 +1,5 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import CaseForm from "./case-form";
 import styles from "./support.module.css";
@@ -37,16 +37,20 @@ export default async function SupportPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+  const caseId = uuid(params.case);
+  const loginHref = caseId ? `/login?supportCase=${caseId}` : "/login";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const email = process.env.HGO_SUPPORT_EMAIL?.trim();
   const supportEmail = email && /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(email) ? email : null;
 
+  if (!user && caseId) redirect(loginHref);
+
   if (!user) return <main className="request-page">
     <div className="container request-shell"><section className="request-card">
       <h1>HGO support</h1>
       <p>Sign in to report an issue or follow up on a support case.</p>
-      <div className="button-row"><Link href="/login" className="btn btn-orange">Sign in</Link><Link href="/forgot-password" className="btn btn-outline-dark">Reset password</Link></div>
+      <div className="button-row"><Link href={loginHref} className="btn btn-orange">Sign in</Link><Link href="/forgot-password" className="btn btn-outline-dark">Reset password</Link></div>
       {supportEmail && <p>Can’t sign in? Email <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.</p>}
     </section></div>
   </main>;
@@ -54,7 +58,6 @@ export default async function SupportPage({ searchParams }: {
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
   const admin = profile?.role === "admin";
   const home = admin ? "/admin" : profile?.role === "handyman" ? "/handyman" : "/account";
-  const caseId = uuid(params.case);
   const safetyJobId = (profile?.role === "handyman" || profile?.role === "customer") ? uuid(params.safety) : undefined;
   const jobId = safetyJobId ?? uuid(params.job);
   const payoutId = jobId ? undefined : uuid(params.payout);
@@ -71,7 +74,16 @@ export default async function SupportPage({ searchParams }: {
 
   const detail = caseId ? await supabase.from("support_cases")
     .select("id, subject, category, status, job_id, payout_id, requester_id").eq("id", caseId).maybeSingle() : null;
-  if (caseId && !detail?.error && !detail?.data) notFound();
+  if (caseId && !detail?.error && !detail?.data) return <main className="request-page">
+    <div className="container request-shell"><section className="request-card">
+      <h1>Support case unavailable</h1>
+      <p>Check that you’re signed in to HGO as a support admin or as the person who opened the case.</p>
+      <div className="button-row">
+        <Link href={loginHref} className="btn btn-orange">Sign in with another account</Link>
+        <Link href="/support" className="btn btn-outline-dark">Back to support</Link>
+      </div>
+    </section></div>
+  </main>;
   const selected = detail?.data;
   const [{ data: messages, error: messageError }, { data: context }] = selected
     ? await Promise.all([
