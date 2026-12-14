@@ -1,3 +1,5 @@
+import { requireAdminSession } from "@/lib/supabase/admin-session";
+import AdminSessionActivity from "@/components/admin-session-activity";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -58,6 +60,7 @@ export default async function AdminDashboard() {
 
   const { data: profile } = await supabase.from("profiles").select("role, full_name").eq("id", user.id).maybeSingle();
   if (profile?.role !== "admin") redirect("/account");
+  await requireAdminSession(supabase);
 
   const [customerAccountsResult, handymanAccountsResult] = await Promise.all([
     supabase.rpc("admin_list_managed_accounts", { p_role: "customer" }),
@@ -134,7 +137,7 @@ export default async function AdminDashboard() {
     ["payouts", "Payouts"]
   ] as const;
 
-  return <main className="request-page" style={{ minHeight: "100vh", background: "#f7f8fa" }}>
+  return <main className="request-page" style={{ minHeight: "100vh", background: "#f7f8fa" }}><AdminSessionActivity />
     <header style={{ background: "#082d59", color: "#fff", borderBottom: "4px solid #f58220" }}>
       <div className="container" style={{ minHeight: 78, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 18, flexWrap: "wrap", paddingTop: 12, paddingBottom: 12 }}>
         <Link className="brand" href="/" style={{ color: "#fff" }}>

@@ -1,3 +1,5 @@
+import { requireAdminSession } from "@/lib/supabase/admin-session";
+import AdminSessionActivity from "@/components/admin-session-activity";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -57,6 +59,7 @@ export default async function SupportPage({ searchParams }: {
 
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
   const admin = profile?.role === "admin";
+  if (admin) await requireAdminSession(supabase, caseId);
   const home = admin ? "/admin" : profile?.role === "handyman" ? "/handyman" : "/account";
   const safetyJobId = (profile?.role === "handyman" || profile?.role === "customer") ? uuid(params.safety) : undefined;
   const jobId = safetyJobId ?? uuid(params.job);
@@ -115,7 +118,7 @@ export default async function SupportPage({ searchParams }: {
   ]);
   const safetyCount = safetyResult.count ?? 0;
 
-  return <main className="request-page">
+  return <main className="request-page">{admin && <AdminSessionActivity supportCase={caseId} />}
     <header className="request-nav"><div className="container request-nav-inner">
       <Link href={home} className="back-link">Back to dashboard</Link>
       {admin && <Link href="/admin/saved-replies" className="back-link">Saved replies</Link>}

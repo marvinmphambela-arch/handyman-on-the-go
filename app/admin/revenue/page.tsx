@@ -1,3 +1,5 @@
+import { requireAdminSession } from "@/lib/supabase/admin-session";
+import AdminSessionActivity from "@/components/admin-session-activity";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +14,7 @@ export default async function AdminRevenue({ searchParams }: { searchParams: Pro
   if (!user) redirect("/login");
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
   if (profile?.role !== "admin") redirect("/account");
+  await requireAdminSession(supabase);
 
   const query = await searchParams;
   const { from, through } = dateRange(query.from, query.through);
@@ -27,7 +30,7 @@ export default async function AdminRevenue({ searchParams }: { searchParams: Pro
   const totals = report?.totals;
 
   return (
-    <main className={`container ${styles.report}`}>
+    <main className={`container ${styles.report}`}><AdminSessionActivity />
       <Link href="/admin" className="btn btn-outline-dark">Back to admin</Link>
       <h1>Platform revenue</h1>
       <form className={styles.filters} action="/admin/revenue" method="get">
