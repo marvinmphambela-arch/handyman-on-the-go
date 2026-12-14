@@ -15,7 +15,7 @@ type Profile = {
   available: boolean | null;
 };
 
-const serviceOptions = ["Plumbing", "Electrical", "Painting & Decorating", "Carpentry", "Building & Renovations", "Gardening & Outdoor", "Cleaning", "Appliance Repairs", "Roofing & Gutters", "Locks & Security", "Furniture Assembly", "General Home Repairs", "Other Home Services"];
+const serviceOptions = ["Plumbing", "Electrical", "Painting & Decorating", "Carpentry", "Building & Renovations", "Gardening & Outdoor", "Cleaning", "Appliance Repairs", "Roofing & Gutters", "Locks & Security", "Furniture Assembly", "General Home Repairs", "Drywall & Partitioning", "Flooring Installation & Repair", "TV Mounting", "Moving Assistance", "Other Home Services"];
 
 const serviceAreaOptions = ["Johannesburg", "Sandton", "Randburg", "Roodepoort", "Soweto", "Midrand", "Fourways", "Alexandra", "Diepsloot", "Lenasia", "Orange Farm", "Alberton", "Germiston", "Kempton Park", "Edenvale", "Bedfordview", "Benoni", "Boksburg", "Brakpan", "Centurion", "Pretoria", "Krugersdorp", "Mogale City Local Municipality"];
 
