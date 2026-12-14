@@ -23,7 +23,7 @@ export default async function HandymanVerificationPage() {
       <Link href="/handyman" className="back-link">Back to dashboard</Link>
     </div></header>
     <div className="container request-shell">
-      <div className="request-heading"><div className="eyebrow">HANDYMAN VERIFICATION</div><h1>Verify your identity.</h1><p>Verification is compulsory before you can receive customer job requests or submit offers.</p></div>
+      <div className="request-heading"><div className="eyebrow">HANDYMAN VERIFICATION</div><h1>Verify your identity.</h1><p>Verify when you’re ready to receive matching job requests and send offers. You can set up your work profile first.</p></div>
       <VerificationUpload handymanId={user.id} existingStatus={submission?.status ?? null} />
     </div>
   </main>;

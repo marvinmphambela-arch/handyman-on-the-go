@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import GuidedCamera from "@/components/guided-camera";
 import { useRouter } from "next/navigation";
@@ -58,14 +59,14 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
       await supabase.storage.from("handyman-verification").remove([idPath, selfiePath]);
       setError("Your files uploaded, but the submission could not be saved. Please contact support. " + saveError.message);
     } else {
-      setMessage("Your verification has been submitted. Our team will respond within 12 hours.");
+      setMessage("Your verification is under review.");
       setIdDocument(null); setSelfie(null); router.refresh();
     }
     setBusy(false);
   }
 
   if (alreadySubmitted) {
-    const label = existingStatus === "approved" ? "Your verification is approved." : existingStatus === "rejected" ? "Your previous submission was not approved. Please contact support for next steps." : "Your documents have been submitted and are awaiting review.";
+    const label = existingStatus === "approved" ? "Your verification is approved." : existingStatus === "rejected" ? "Your previous submission was not approved. Please contact support for next steps." : "Your verification is under review.";
     return <section className="request-card"><div className="eyebrow">IDENTITY VERIFICATION</div><h2>Verification submission</h2><p>{label}</p><p className="form-hint">Your identity document and selfie are stored in private storage. Only authorised administrators can access them.</p></section>;
   }
 
@@ -74,7 +75,7 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
     <form className="request-card form-step" onSubmit={submit}>
       <div className="eyebrow">IDENTITY VERIFICATION</div>
       <h2>Submit your verification</h2>
-      <p>Use the guided camera for the clearest result, or upload an existing photo from your device.</p>
+      <p>Use the guided camera or upload clear images from your device.</p>
 
       <section className="verification-capture-card">
         <div className="verification-capture-heading"><div><div className="eyebrow">STEP 1</div><h3>Identity document</h3></div><span aria-hidden="true">▤</span></div>
@@ -86,7 +87,7 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
       </section>
 
       <section className="verification-capture-card">
-        <div className="verification-capture-heading"><div><div className="eyebrow">STEP 2</div><h3>Live selfie</h3></div><span aria-hidden="true">◎</span></div>
+        <div className="verification-capture-heading"><div><div className="eyebrow">STEP 2</div><h3>Verification selfie</h3></div><span aria-hidden="true">◎</span></div>
         <p>Look directly at the camera, remove sunglasses and keep your face inside the oval guide.</p>
         <button className="btn btn-dark" type="button" onClick={() => setCaptureKind("selfie")}>Open selfie camera</button>
         <label className="field-label" htmlFor="verification-selfie">Or upload from device</label>
@@ -94,7 +95,7 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
         <p className="form-hint">{selfie ? "Selected: " + selfie.name : "Use a recent, clear photo showing your face. Maximum 10 MB."}</p>
       </section>
 
-      <p className="form-hint">Your files are private and can only be accessed by authorised administrators. They are not shown to customers or other handymen.</p>
+      <p className="form-hint">Your files are stored privately for identity review by authorised HGO administrators. For questions about retention or deletion, <Link href="/support">contact HGO Support</Link>.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       {message && <p className="privacy-note" role="status">{message}</p>}
       <button className="btn btn-orange" type="submit" disabled={busy}>{busy ? "Submitting securely..." : "Submit verification"}</button>
