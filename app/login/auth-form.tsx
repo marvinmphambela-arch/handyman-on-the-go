@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -55,6 +56,10 @@ export default function AuthForm({ mode }: { mode: Mode }) {
             data: { full_name: fullName.trim(), phone: phone.trim(), role }
           }
         });
+        if (isAuthRetryableFetchError(authError) || authError?.status === 504 || authError?.code === "request_timeout") {
+          setMessage("We couldn’t confirm whether sign-up finished. If a confirmation email arrives, open its link and sign in. If it doesn’t arrive after a few minutes, check spam before trying again.");
+          return;
+        }
         if (authError) throw authError;
         if (data.user?.identities?.length === 0) {
           setError("An account with this email address already exists. Please sign in instead.");
