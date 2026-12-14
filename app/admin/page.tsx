@@ -7,6 +7,7 @@ import AccountManagement from "./account-management";
 import JobsBookingsManagement from "./jobs-bookings-management";
 import PayoutsManagement from "./payouts-management";
 import FairPriceCatalogue from "./fairprice-catalogue";
+import SharedNotificationCenter from "@/components/shared-notification-center";
 import AdminSectionNav from "./admin-section-nav";
 
 type Submission = {
@@ -173,6 +174,8 @@ export default async function AdminDashboard() {
           <h1 style={{ color: "#082d59", fontSize: "clamp(26px, 3vw, 34px)", margin: "5px 0 6px" }}>Admin Dashboard</h1>
           <p style={{ color: "#62748a", margin: 0 }}>Monitor the marketplace and manage platform operations from one place.</p>
         </div>
+
+        <SharedNotificationCenter role="admin" />
 
         <AdminSection id="overview" eyebrow="01 · PLATFORM" title="Platform Overview" description="Marketplace performance and verified payment totals" accent="#07549a" open>
           {statsError ? <p role="alert">Platform statistics could not be loaded: {statsError.message}</p> : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 12 }}>

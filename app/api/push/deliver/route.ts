@@ -9,6 +9,8 @@ export const runtime = "nodejs";
 // addresses, offer amounts or customer-entered messages.
 const previews = new Map<string, { title: string; body: string }>([
   ["booking_under_review", { title: "Booking under review", body: "Open HGO for the latest booking update." }],
+  ["admin_profile_signup", { title: "New HGO signup", body: "Open Account Management to review the new profile." }],
+  ["admin_support_message", { title: "New message for HGO Support", body: "Open the support case to read and respond." }],
   ["support_reply", { title: "HGO Support replied to your case", body: "Open your support case to read the reply." }],
   ["new_matching_job", { title: "New job near you", body: "A job matching your services is open. View the request to make an offer." }],
   ["handyman_offer_received", { title: "Handyman offer received", body: "You have an offer to review. Open the request for the price and arrival estimate." }],
@@ -68,11 +70,13 @@ export async function POST(request: Request) {
     .select("endpoint,p256dh,auth").eq("recipient_id", notification.recipient_id);
   if (subscriptionError) return new Response(null, { status: 503 });
 
-  const caseHref = notification.notification_type === "support_reply" ? supportCaseLink(notification.metadata) : null;
+  const caseHref = ["support_reply", "admin_support_message"].includes(notification.notification_type) ? supportCaseLink(notification.metadata) : null;
   const payload = JSON.stringify({
     id,
     ...previews.get(notification.notification_type),
-    href: caseHref ?? (notification.recipient_role === "handyman" ? "/handyman" : "/account")
+    href: caseHref ?? (notification.recipient_role === "admin"
+      ? notification.notification_type === "admin_support_message" ? "/support" : "/admin#accounts"
+      : notification.recipient_role === "handyman" ? "/handyman" : "/account")
   });
 
   const results = await Promise.allSettled(subscriptions.map(async ({ endpoint, p256dh, auth }) => {
