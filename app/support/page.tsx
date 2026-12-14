@@ -106,6 +106,7 @@ export default async function SupportPage({ searchParams }: {
   return <main className="request-page">
     <header className="request-nav"><div className="container request-nav-inner">
       <Link href={home} className="back-link">Back to dashboard</Link>
+      {admin && <Link href="/admin/saved-replies" className="back-link">Saved replies</Link>}
       {selected && <Link href="/support" className="back-link">{admin ? "Support queue" : "My cases"}</Link>}
     </div></header>
     <div className={`container request-shell ${styles.shell}`}>

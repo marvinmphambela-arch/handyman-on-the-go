@@ -154,6 +154,7 @@ export default async function AdminDashboard() {
         <div className="button-row">
           <Link href="/admin/revenue" className="btn btn-outline-dark">Revenue</Link>
           <Link href="/support" className="btn btn-outline-dark">Support queue</Link>
+          <Link href="/admin/saved-replies" className="btn btn-outline-dark">Saved replies</Link>
           {activeSafetyCases.error ? <p className="form-error" role="alert">Safety count unavailable.</p>
             : <Link href="/support?status=safety" className={(activeSafetyCases.count ?? 0) > 0 ? "support-safety-badge" : "btn btn-outline-dark"}>
               Active safety concerns ({activeSafetyCases.count ?? 0})
