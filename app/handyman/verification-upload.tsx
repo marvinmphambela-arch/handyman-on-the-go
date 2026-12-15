@@ -6,6 +6,8 @@ import GuidedCamera from "@/components/guided-camera";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+import { verificationDocumentTypes, type VerificationDocumentType } from "@/lib/verification-document-types";
+
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 
@@ -13,6 +15,7 @@ type CaptureKind = "selfie" | "identity";
 
 export default function VerificationUpload({ handymanId, existingStatus }: { handymanId: string; existingStatus: string | null }) {
   const router = useRouter();
+  const [documentType, setDocumentType] = useState<VerificationDocumentType | "">("");
   const [idDocument, setIdDocument] = useState<File | null>(null);
   const [selfie, setSelfie] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,6 +33,10 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!documentType) {
+      setError("Choose an identity document type.");
+      return;
+    }
     const idError = validate(idDocument, "Your identity document");
     const selfieError = validate(selfie, "Your verification selfie");
     if (idError || selfieError) { setError(idError || selfieError); return; }
@@ -37,7 +44,7 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
     setBusy(true); setError(""); setMessage("");
     const supabase = createClient();
     const stamp = Date.now();
-    const idPath = handymanId + "/identity-" + stamp + "-" + idDocument!.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+    const idPath = handymanId + "/identity-" + documentType + "-" + stamp + "-" + idDocument!.name.replace(/[^a-zA-Z0-9._-]/g, "-");
     const selfiePath = handymanId + "/selfie-" + stamp + "-" + selfie!.name.replace(/[^a-zA-Z0-9._-]/g, "-");
 
     const idUpload = await supabase.storage.from("handyman-verification").upload(idPath, idDocument!, { upsert: false });
@@ -70,7 +77,7 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
     return <section className="request-card"><div className="eyebrow">IDENTITY VERIFICATION</div><h2>Verification submission</h2><p>{label}</p><p className="form-hint">Your identity document and selfie are stored in private storage. Only authorised administrators can access them.</p></section>;
   }
 
-  const cameraTitle = captureKind === "selfie" ? "Take your verification selfie" : "Photograph your ID";
+  const cameraTitle = captureKind === "selfie" ? "Take your verification selfie" : "Photograph your identity document";
   return <>
     <form className="request-card form-step" onSubmit={submit}>
       <div className="eyebrow">IDENTITY VERIFICATION</div>
@@ -79,10 +86,22 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
 
       <section className="verification-capture-card">
         <div className="verification-capture-heading"><div><div className="eyebrow">STEP 1</div><h3>Identity document</h3></div><span aria-hidden="true">▤</span></div>
-        <p>Place your South African ID inside the frame. Make sure all four corners and the details are visible, with no glare.</p>
-        <button className="btn btn-dark" type="button" onClick={() => setCaptureKind("identity")}>Open ID camera</button>
+        <label className="field-label" htmlFor="verification-document-type">Document type</label>
+        <select id="verification-document-type" required disabled={busy} value={documentType}
+          onChange={event => {
+            setDocumentType(event.target.value as VerificationDocumentType | "");
+            setIdDocument(null);
+            setError("");
+          }}>
+          <option value="">Choose a document type</option>
+          {Object.entries(verificationDocumentTypes).map(([type, document]) =>
+            <option key={type} value={type}>{document.label}</option>
+          )}
+        </select>
+        {documentType && <p>{verificationDocumentTypes[documentType].instructions} Make sure the whole card or page is visible and free of glare.</p>}
+        <button className="btn btn-dark" type="button" disabled={!documentType || busy} onClick={() => setCaptureKind("identity")}>Open document camera</button>
         <label className="field-label" htmlFor="verification-id">Or upload from device</label>
-        <input id="verification-id" type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={e=>setIdDocument(e.target.files?.[0] ?? null)} />
+        <input key={documentType} id="verification-id" disabled={!documentType || busy} type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={e=>setIdDocument(e.target.files?.[0] ?? null)} />
         <p className="form-hint">{idDocument ? "Selected: " + idDocument.name : "Accepted: PDF, JPG, PNG or WebP. Maximum 10 MB."}</p>
       </section>
 

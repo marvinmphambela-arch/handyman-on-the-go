@@ -89,7 +89,7 @@ export default function GuidedCamera({ kind, title, square = false, onCapture, o
     <h2 id={titleId}>{title}</h2>
     <p id={hintId}>{kind === "selfie"
       ? "Keep the camera at eye level. Centre your face in the oval, look straight ahead and use good lighting."
-      : "Fit the whole ID inside the rectangle. Avoid shadows and reflections."}</p>
+      : "Fit the whole card or document page inside the rectangle. Avoid shadows and reflections."}</p>
     <div className={square ? "camera-view square" : "camera-view"}>
       <video ref={video} className={kind === "selfie" ? "mirror" : undefined} autoPlay muted playsInline aria-hidden="true" />
       {ready && <div className={kind === "selfie" ? "face-guide" : "id-guide"} aria-hidden="true" />}
