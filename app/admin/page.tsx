@@ -1,3 +1,4 @@
+import { verificationDocumentLabel } from "@/lib/verification-document-types";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -233,11 +234,13 @@ export default async function AdminDashboard() {
           {submissions.map(item => {
             const person = item.profiles;
             const files = documents.find(doc => doc.handymanId === item.handyman_id);
+            const documentLabel = verificationDocumentLabel(item.id_document_path);
             return <article className="request-card" key={item.handyman_id}>
               <div className="eyebrow">SUBMISSION · <span className="capitalize">{item.status.replaceAll("_", " ")}</span></div>
               <h2>{person?.full_name || "Handyman applicant"}</h2>
               <p>{person?.phone || "No phone number supplied"}</p>
               <p className="form-hint">Submitted {new Date(item.submitted_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}</p>
+              {documentLabel && <p className="form-hint">{documentLabel}</p>}
               <div className="button-row">
                 {files?.idUrl ? <a className="btn btn-outline-dark" href={files.idUrl} target="_blank" rel="noreferrer">View identity document</a> : <span className="form-hint">Identity document unavailable</span>}
                 {files?.selfieUrl ? <a className="btn btn-outline-dark" href={files.selfieUrl} target="_blank" rel="noreferrer">View selfie</a> : <span className="form-hint">Selfie unavailable</span>}
