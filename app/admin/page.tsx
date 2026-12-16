@@ -73,6 +73,8 @@ export default async function AdminDashboard() {
     created_at: string; account_status: "active" | "suspended"; verification_status: string | null; email_verified: boolean;
   }[];
 
+  const handymanAccountsById = new Map(handymanAccounts.map(account => [account.id, account]));
+
   const [fairpriceResult, categoriesResult] = await Promise.all([
     supabase.rpc("admin_list_fairprice_catalogue"),
     supabase.from("service_categories").select("id, name").eq("active", true).order("name")
@@ -231,12 +233,17 @@ export default async function AdminDashboard() {
           {error && <section className="request-card"><h2>We couldn't load submissions.</h2><p>{error.message}</p></section>}
           {!error && submissions.length === 0 && <section className="request-card completion"><h2>No verification submissions yet.</h2><p>New handyman applications will appear here after they submit their documents.</p></section>}
           {submissions.map(item => {
-            const person = item.profiles;
+            const account = handymanAccountsById.get(item.handyman_id);
+            const fullName = account?.full_name?.trim() || item.profiles?.full_name?.trim();
+            const phone = account?.phone?.trim() || item.profiles?.phone?.trim();
+            const phoneFallback = account || item.profiles
+              ? "No phone number supplied"
+              : "Phone number unavailable";
             const files = documents.find(doc => doc.handymanId === item.handyman_id);
             return <article className="request-card" key={item.handyman_id}>
               <div className="eyebrow">SUBMISSION · <span className="capitalize">{item.status.replaceAll("_", " ")}</span></div>
-              <h2>{person?.full_name || "Handyman applicant"}</h2>
-              <p>{person?.phone || "No phone number supplied"}</p>
+              <h2>{fullName || "Handyman applicant"}</h2>
+              <p>{phone || phoneFallback}</p>
               <p className="form-hint">Submitted {new Date(item.submitted_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}</p>
               <div className="button-row">
                 {files?.idUrl ? <a className="btn btn-outline-dark" href={files.idUrl} target="_blank" rel="noreferrer">View identity document</a> : <span className="form-hint">Identity document unavailable</span>}
