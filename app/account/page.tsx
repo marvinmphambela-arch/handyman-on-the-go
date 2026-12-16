@@ -66,6 +66,9 @@ export default async function AccountPage() {
     .eq("id", user.id)
     .maybeSingle();
 
+  const { data: coordinator } = await supabase.rpc("is_hgo_support_coordinator");
+  if (coordinator === true && profile?.role !== "admin") redirect("/support");
+
   if (profile?.role === "handyman") redirect("/handyman");
   if (profile?.role === "admin") redirect("/admin");
 

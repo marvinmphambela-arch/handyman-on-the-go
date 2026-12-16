@@ -8,12 +8,14 @@ export default async function AdminSavedReplies() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  if (profile?.role !== "admin") redirect("/account");
+  const admin = profile?.role === "admin";
+  const { data: coordinator } = await supabase.rpc("is_hgo_support_coordinator");
+  if (!admin && coordinator !== true) redirect("/account");
 
   return <main className="request-page">
     <div className="container request-shell">
       <nav className="button-row" aria-label="Admin navigation">
-        <Link href="/admin" className="btn btn-outline-dark">Back to admin</Link>
+        {admin && <Link href="/admin" className="btn btn-outline-dark">Back to admin</Link>}
         <Link href="/support" className="btn btn-outline-dark">Support queue</Link>
       </nav>
       <div className="request-heading">

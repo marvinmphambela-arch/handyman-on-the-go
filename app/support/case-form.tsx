@@ -16,11 +16,12 @@ const safetyReasons = [
   "Other safety concern",
 ];
 
-export default function CaseForm({ jobId, payoutId, caseId, admin, safetyJobId, activeSafetyReview, closedSafetyReview }: {
+export default function CaseForm({ jobId, payoutId, caseId, admin, coordinator = false, safetyJobId, activeSafetyReview, closedSafetyReview }: {
   jobId?: string;
   payoutId?: string;
   caseId?: string;
   admin: boolean;
+  coordinator?: boolean;
   safetyJobId?: string;
   activeSafetyReview?: boolean;
   closedSafetyReview?: boolean;
@@ -52,6 +53,7 @@ export default function CaseForm({ jobId, payoutId, caseId, admin, safetyJobId, 
       if (caseId) {
         const { error: replyError } = action === "cancel-booking"
           ? await supabase.rpc("cancel_booking_after_safety_review", { p_case_id: caseId, p_body: body })
+          : coordinator ? await supabase.rpc("coordinator_reply_to_case", { p_case_id: caseId, p_body: body })
           : await supabase.rpc("reply_to_support_case", {
             p_case_id: caseId, p_body: body, p_resolve: action === "resolve"
           });
