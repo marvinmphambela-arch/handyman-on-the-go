@@ -36,6 +36,7 @@ export type PaystackRecipientResponse = {
   message: string;
   data: {
     recipient_code: string;
+    domain?: string;
     active: boolean;
     type: string;
     currency: string;
@@ -47,6 +48,16 @@ export type PaystackRecipientResponse = {
     };
   };
 };
+
+export async function assertLiveSouthAfricaRecipient(recipientCode: string) {
+  const { data } = await paystackRequest<PaystackRecipientResponse>(
+    `/transferrecipient/${encodeURIComponent(recipientCode)}`,
+    { method: "GET", signal: AbortSignal.timeout(10000) },
+  );
+  if (data.domain !== "live" || !data.active || data.currency !== "ZAR" || data.recipient_code !== recipientCode) {
+    throw new Error("The saved recipient could not be verified for live ZAR payouts.");
+  }
+}
 
 export async function createSouthAfricaRecipient(input: {
   name: string;

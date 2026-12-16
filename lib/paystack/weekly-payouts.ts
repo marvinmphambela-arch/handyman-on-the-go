@@ -14,7 +14,8 @@ export async function runStagingWeeklyPayouts(request: Request, mode: "submit" |
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
-  if (!process.env.PAYSTACK_TRANSFER_SECRET_KEY?.startsWith("sk_test_")) {
+  if (!process.env.PAYSTACK_TRANSFER_SECRET_KEY?.startsWith("sk_test_")
+      || process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_live_")) {
     return NextResponse.json({ error: "Weekly payout staging requires a Paystack test transfer key." }, { status: 503 });
   }
 
