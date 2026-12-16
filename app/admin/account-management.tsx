@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+import { sendConfirmationReminder } from "./send-confirmation-reminder";
+
 type ManagedAccount = {
   id: string;
   role: "customer" | "handyman";
@@ -22,6 +24,8 @@ export default function AccountManagement({ customers, handymen }: {
   const [tab, setTab] = useState<"customers" | "handymen">("customers");
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState("");
+  const [reminderBusyId, setReminderBusyId] = useState("");
+  const [remindedIds, setRemindedIds] = useState<string[]>([]);
   const [error, setError] = useState("");
   const router = useRouter();
 
@@ -35,8 +39,27 @@ export default function AccountManagement({ customers, handymen }: {
     );
   }, [accounts, search]);
 
+  async function remind(account: ManagedAccount) {
+    if (reminderBusyId || busyId) return;
+    setReminderBusyId(account.id);
+    setError("");
+    try {
+      const result = await sendConfirmationReminder(account.id);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      setRemindedIds(ids => [...ids, account.id]);
+    } catch {
+      setError("Could not send the confirmation reminder. Please try again.");
+    } finally {
+      setReminderBusyId("");
+      router.refresh();
+    }
+  }
+
   async function changeStatus(account: ManagedAccount) {
-    if (busyId) return;
+    if (busyId || reminderBusyId) return;
     const nextStatus = account.account_status === "active" ? "suspended" : "active";
     let reason = "";
     if (nextStatus === "suspended") {
@@ -88,11 +111,18 @@ export default function AccountManagement({ customers, handymen }: {
             <p className="form-hint">Registered {new Date(account.created_at).toLocaleDateString("en-ZA", { dateStyle: "medium" })}</p>
             <p className="form-hint">Email verification: {account.email_verified ? "Verified" : "Not verified"}</p>
             {tab === "handymen" && <p className="form-hint">Identity verification: {(account.verification_status || "pending").replaceAll("_", " ")}</p>}
+            {account.role === "handyman" && account.account_status === "active" && !account.email_verified && (
+              remindedIds.includes(account.id)
+                ? <p className="form-hint" role="status">Confirmation reminder requested.</p>
+                : <button type="button" className="btn btn-outline-dark" disabled={!!busyId || !!reminderBusyId} onClick={() => remind(account)}>
+                    {reminderBusyId === account.id ? "Sending reminder…" : "Send confirmation reminder"}
+                  </button>
+            )}
           </div>
           <div style={{ textAlign: "right" }}>
             <span className="eyebrow">{account.account_status === "active" ? "ACTIVE ACCOUNT" : "SUSPENDED ACCOUNT"}</span>
             <div style={{ marginTop: 10 }}>
-              <button type="button" className={account.account_status === "active" ? "btn btn-outline-dark" : "btn btn-orange"} disabled={busyId === account.id || !!busyId} onClick={() => changeStatus(account)}>
+              <button type="button" className={account.account_status === "active" ? "btn btn-outline-dark" : "btn btn-orange"} disabled={!!busyId || !!reminderBusyId} onClick={() => changeStatus(account)}>
                 {busyId === account.id ? "Saving..." : account.account_status === "active" ? "Suspend account" : "Reactivate account"}
               </button>
             </div>
