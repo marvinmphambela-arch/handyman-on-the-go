@@ -34,6 +34,36 @@ export default function AuthForm({ mode }: { mode: Mode }) {
   }, []);
   const [error, setError] = useState("");
 
+  async function resendConfirmation() {
+    const normalizedEmail = email.trim();
+    setError("");
+    setMessage("");
+    if (!isValidEmail(normalizedEmail)) {
+      setError("Enter your email address to request a new confirmation link.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const { error: resendError } = await createClient().auth.resend({
+        type: "signup",
+        email: normalizedEmail,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (resendError?.status === 429) {
+        setError("Please wait a few minutes before requesting another confirmation email.");
+      } else if (resendError && (isAuthRetryableFetchError(resendError) || (resendError.status ?? 0) >= 500)) {
+        setError("We couldn’t request a confirmation email right now. Please try again shortly.");
+      } else {
+        setMessage("If this address needs confirmation, we’ll send a new link. Check your inbox and your Spam or Junk folder.");
+      }
+    } catch {
+      setError("We couldn’t request a confirmation email right now. Please try again shortly.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError(""); setMessage("");
@@ -69,6 +99,10 @@ export default function AuthForm({ mode }: { mode: Mode }) {
         else setMessage("Account created. Check your email for a confirmation link before signing in.");
       } else {
         const { error: authError } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
+        if (authError?.code === "email_not_confirmed") {
+          setError("Confirm your email before signing in. You can request a new link below.");
+          return;
+        }
         if (authError) throw authError;
         const supportCase = new URLSearchParams(window.location.search).get("supportCase");
         const validSupportCase = supportCase && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(supportCase);
@@ -98,6 +132,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}{message && <p className="privacy-note" role="status">{message}</p>}
         <button className="btn btn-orange" type="submit" disabled={busy}>{busy ? "Please wait..." : mode === "signup" ? "Create account" : "Sign in"}</button>
+        {mode === "login" && <button className="btn btn-outline-dark" type="button" disabled={busy} onClick={resendConfirmation}>Resend confirmation email</button>}
         {mode === "login" && <p className="form-hint"><Link href="/forgot-password">Forgot password?</Link> · <Link href="/support">Get help signing in</Link></p>}
         <p className="form-hint">{mode === "signup" ? "Already registered? " : "New to Handyman On The Go? "}<Link href={mode === "signup" ? "/login" : "/signup"}>{mode === "signup" ? "Sign in" : "Create an account"}</Link></p>
       </form>
