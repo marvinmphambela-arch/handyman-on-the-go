@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { livePayoutPilot, verifyLivePayoutFunding } from "@/lib/paystack/live-payout-pilot";
 import { decryptBankAccountNumber } from "@/lib/security/bank-account-encryption";
 import {
+  assertLiveSouthAfricaRecipient,
   createSouthAfricaRecipient,
   initiateSouthAfricaTransfer,
   verifySouthAfricaTransfer
@@ -52,10 +54,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Payout transfers are not configured yet." }, { status: 503 });
   }
 
-  // This endpoint is deliberately test-only for the first integration pass.
-  // A live key must never be used until the production payout workflow is approved.
-  if (!transferKey.startsWith("sk_test_")) {
-    return NextResponse.json({ error: "Payout test mode is not enabled." }, { status: 503 });
+  const isLive = transferKey.startsWith("sk_live_");
+  const pilot = isLive ? livePayoutPilot() : null;
+  const collectionsAreLive = process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_live_");
+  if (!isLive && collectionsAreLive) {
+    return NextResponse.json({ error: "Payment and payout modes do not match." }, { status: 503 });
+  }
+  if ((!isLive && !transferKey.startsWith("sk_test_")) || (isLive && !pilot)) {
+    return NextResponse.json({ error: "Payout mode is not configured." }, { status: 503 });
   }
 
   try {
@@ -68,6 +74,10 @@ export async function POST(request: Request) {
     const amountZar = Number(body?.amount_zar);
     if (!Number.isSafeInteger(amountZar) || amountZar <= 0) {
       return NextResponse.json({ error: "Enter a valid withdrawal amount." }, { status: 400 });
+    }
+
+    if (pilot && (handymanId !== pilot.handymanId || amountZar > pilot.maxZar)) {
+      return NextResponse.json({ error: "This withdrawal is outside the live payout pilot." }, { status: 403 });
     }
 
     const admin = createAdminClient();
@@ -163,6 +173,7 @@ export async function POST(request: Request) {
 
         if (recipientSaveError) throw recipientSaveError;
       }
+      if (pilot) await assertLiveSouthAfricaRecipient(recipientCode);
       expectedRecipientCode = recipientCode;
 
       // This reservation RPC derives the handyman from auth.uid(), so it
@@ -188,6 +199,12 @@ export async function POST(request: Request) {
       || !Number.isFinite(grossAmountZar)
       || !Number.isFinite(feeAmountZar)) {
       throw new Error("Payout request was found or created without valid transfer amounts.");
+    }
+
+    if (pilot) {
+      await verifyLivePayoutFunding(admin, payoutRequestId, pilot);
+      if (!expectedRecipientCode) throw new Error("The saved payout recipient is missing.");
+      await assertLiveSouthAfricaRecipient(expectedRecipientCode);
     }
 
     // Paystack transfer references must be 16-50 chars and use lowercase letters,
