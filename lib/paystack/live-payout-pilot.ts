@@ -4,13 +4,14 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 
 export function livePayoutPilot() {
   const paymentKey = process.env.PAYSTACK_SECRET_KEY;
+  const jobId = process.env.PAYSTACK_LIVE_PILOT_JOB_ID;
   const handymanId = process.env.PAYSTACK_LIVE_PAYOUT_PILOT_HANDYMAN_ID;
   const maxZar = Number(process.env.PAYSTACK_LIVE_PAYOUT_PILOT_MAX_ZAR);
   const startsAt = Date.parse(process.env.PAYSTACK_LIVE_PAYOUT_PILOT_STARTS_AT ?? "");
-  if (!paymentKey?.startsWith("sk_live_") || !handymanId
+  if (!paymentKey?.startsWith("sk_live_") || !jobId || !handymanId
       || !Number.isSafeInteger(maxZar) || maxZar <= 0
       || !Number.isFinite(startsAt) || startsAt > Date.now()) return null;
-  return { paymentKey, handymanId, maxZar, startsAt };
+  return { paymentKey, jobId, handymanId, maxZar, startsAt };
 }
 
 export async function verifyLivePayoutFunding(
@@ -37,7 +38,8 @@ export async function verifyLivePayoutFunding(
   const { data: earnings, error: earningsError } = await admin.from("handyman_earnings")
     .select("id, job_id").eq("handyman_id", pilot.handymanId)
     .in("id", allocations.map(row => row.earning_id));
-  if (earningsError || earnings.length !== allocations.length) {
+  if (earningsError || earnings.length !== allocations.length
+      || earnings.some(earning => earning.job_id !== pilot.jobId)) {
     throw new Error("Could not verify the jobs funding this payout.");
   }
 

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { livePayoutPilot } from "@/lib/paystack/live-payout-pilot";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -24,7 +25,19 @@ export async function POST(request: Request) {
     }
 
     const secret = process.env.PAYSTACK_SECRET_KEY;
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.RENDER_EXTERNAL_URL || "https://handyman-on-the-go.onrender.com";
+    const live = secret?.startsWith("sk_live_") === true;
+    const pilot = live ? livePayoutPilot() : null;
+    const pilotJobId = process.env.PAYSTACK_LIVE_PILOT_JOB_ID;
+    const pilotChargeZar = Number(process.env.PAYSTACK_LIVE_PILOT_CHARGE_ZAR);
+    if (live && (
+      !pilot || !process.env.PAYSTACK_TRANSFER_SECRET_KEY?.startsWith("sk_live_")
+      || jobId !== pilotJobId || !user.email_confirmed_at
+      || !Number.isSafeInteger(pilotChargeZar) || pilotChargeZar <= 0
+    )) {
+      return NextResponse.json({ error: "Live checkout is available only for the pilot booking." }, { status: 403 });
+    }
+
+    const siteUrl = live ? "https://handymanonthego.co.za" : process.env.NEXT_PUBLIC_SITE_URL || process.env.RENDER_EXTERNAL_URL || "https://handyman-on-the-go.onrender.com";
     if (!secret) return NextResponse.json({ error: "Payment service is not configured yet." }, { status: 503 });
 
     const admin = createAdminClient();
@@ -53,6 +66,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "The accepted handyman offer could not be verified." }, { status: 409 });
     }
 
+    if (pilot && (acceptedOffer.handyman_id !== pilot.handymanId || acceptedOffer.amount_zar !== pilotChargeZar)) {
+      return NextResponse.json({ error: "The accepted offer does not match the live pilot." }, { status: 409 });
+    }
+
     const { data: paidPayment, error: paidLookupError } = await admin.from("customer_job_payments")
       .select("id")
       .eq("job_id", jobId)
@@ -61,16 +78,19 @@ export async function POST(request: Request) {
     if (paidLookupError) throw paidLookupError;
     if (paidPayment) return NextResponse.json({ alreadyPaid: true });
 
-    // Supersede older unfinished checkout attempts. A late success is still handled safely
-    // by the database RPC, which allows only the first verified payment for this job.
-    const { error: abandonError } = await admin.from("customer_job_payments")
-      .update({ status: "abandoned", updated_at: new Date().toISOString() })
-      .eq("job_id", jobId)
-      .eq("status", "pending");
-    if (abandonError) throw abandonError;
+    if (!live) {
+      // Supersede older unfinished test attempts.
+      const { error: abandonError } = await admin.from("customer_job_payments")
+        .update({ status: "abandoned", updated_at: new Date().toISOString() })
+        .eq("job_id", jobId)
+        .eq("status", "pending");
+      if (abandonError) throw abandonError;
+    }
 
     const paymentId = randomUUID();
-    const reference = `hgo_job_${jobId.replaceAll("-", "").slice(0, 12)}_${Date.now()}_${randomUUID().replaceAll("-", "").slice(0, 8)}`;
+    // The unique database reference limits the live pilot to one checkout attempt.
+    const reference = live ? `hgo_live_${jobId.replaceAll("-", "")}`
+      : `hgo_job_${jobId.replaceAll("-", "").slice(0, 12)}_${Date.now()}_${randomUUID().replaceAll("-", "").slice(0, 8)}`;
     const { error: insertError } = await admin.from("customer_job_payments").insert({
       id: paymentId,
       job_id: jobId,
@@ -83,6 +103,11 @@ export async function POST(request: Request) {
     });
     if (insertError?.code === "HG002") {
       return NextResponse.json({ error: "This booking is under review. Contact HGO support." }, { status: 409 });
+    }
+    if (live && insertError?.code === "23505") {
+      return NextResponse.json({
+        error: "The pilot checkout has already been started. Check its status before trying again.",
+      }, { status: 409 });
     }
     if (insertError) throw insertError;
 
