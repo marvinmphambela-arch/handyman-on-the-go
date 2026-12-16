@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 
 import { sendConfirmationReminder } from "./send-confirmation-reminder";
 
+import HandymanProfileDetails from "./handyman-profile-details";
+
 type ManagedAccount = {
   id: string;
   role: "customer" | "handyman";
@@ -128,6 +130,7 @@ export default function AccountManagement({ customers, handymen }: {
             </div>
           </div>
         </div>
+        {account.role === "handyman" && <HandymanProfileDetails accountId={account.id} />}
       </article>)}
       {filtered.length === 0 && <p className="form-hint">No {tab} accounts match this search.</p>}
     </div>
