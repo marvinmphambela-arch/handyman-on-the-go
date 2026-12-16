@@ -1,3 +1,4 @@
+import CoordinatorCaseActions from "./coordinator-case-actions";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -57,12 +58,16 @@ export default async function SupportPage({ searchParams }: {
 
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
   const admin = profile?.role === "admin";
+  const { data: coordinatorAccess, error: coordinatorAccessError } = await supabase.rpc("is_hgo_support_coordinator");
+  const coordinator = !admin && coordinatorAccess === true;
+  const staff = admin || coordinator;
+  const hasEscalations = staff && !coordinatorAccessError;
   const home = admin ? "/admin" : profile?.role === "handyman" ? "/handyman" : "/account";
   const safetyJobId = (profile?.role === "handyman" || profile?.role === "customer") ? uuid(params.safety) : undefined;
   const jobId = safetyJobId ?? uuid(params.job);
   const payoutId = jobId ? undefined : uuid(params.payout);
-  const status = admin && params.status !== "all"
-    ? (params.status === "resolved" || params.status === "awaiting_customer" || params.status === "safety" ? params.status : "open")
+  const status = staff && params.status !== "all"
+    ? (params.status === "resolved" || params.status === "awaiting_customer" || params.status === "safety" || (hasEscalations && params.status === "escalated") ? params.status : "open")
     : "all";
   const requestedPage = Number(params.page ?? 1);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 4000 ? requestedPage : 1;
@@ -70,7 +75,7 @@ export default async function SupportPage({ searchParams }: {
   const queueUrl = (targetStatus: string, targetPage = 1) =>
     `/support?status=${targetStatus}&page=${targetPage}`;
   const labelStatus = (value: keyof typeof statuses) =>
-    admin && value === "awaiting_customer" ? "Awaiting customer or handyman" : statuses[value];
+    staff && value === "awaiting_customer" ? "Awaiting customer or handyman" : statuses[value];
 
   const detail = caseId ? await supabase.from("support_cases")
     .select("id, subject, category, status, job_id, payout_id, requester_id").eq("id", caseId).maybeSingle() : null;
@@ -94,20 +99,35 @@ export default async function SupportPage({ searchParams }: {
     : [{ data: null, error: null }, { data: null }];
   const related = context as { job_title: string | null; payout_reference: string | null } | null;
 
-  const safetyOnly = admin && status === "safety";
+  const [{ data: staffContext }, { data: selectedEscalation }] = selected && hasEscalations
+    ? await Promise.all([
+      coordinator ? supabase.rpc("coordinator_case_details", { p_case_id: selected.id }).maybeSingle() : { data: null },
+      supabase.from("support_cases").select("escalated_at").eq("id", selected.id).maybeSingle(),
+    ])
+    : [{ data: null }, { data: null }];
+  const contact = staffContext as {
+    full_name: string | null; phone: string | null; email: string | null; role: string;
+    account_status: string; email_verified: boolean; verification_status: string | null;
+    services: string[] | null; service_areas: string[] | null;
+    job_title: string | null; job_status: string | null;
+    payment_status: string | null; payout_status: string | null;
+  } | null;
+
+  const safetyOnly = staff && status === "safety";
   const showQueue = !caseId;
   const safetyPageSize = safetyOnly ? pageSize : safetyPreviewSize;
   const safetyOffset = safetyOnly ? offset : 0;
 
   let queue = supabase.from("support_cases").select("id, subject, category, status, updated_at");
-  if (admin) queue = queue.or("category.neq.safety,status.eq.resolved");
+  if (status === "escalated") queue = queue.not("escalated_at", "is", null).neq("status", "resolved");
+  else if (staff) queue = queue.or("category.neq.safety,status.eq.resolved");
   else queue = queue.eq("requester_id", user.id);
-  if (status !== "all" && !safetyOnly) queue = queue.eq("status", status);
+  if (status !== "all" && status !== "escalated" && !safetyOnly) queue = queue.eq("status", status);
   const [{ data: cases, error: queueError }, safetyResult] = await Promise.all([
     showQueue && !safetyOnly
       ? queue.order("updated_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + pageSize)
       : { data: null, error: null },
-    showQueue && admin
+    showQueue && staff
       ? supabase.from("support_cases").select("id, subject, status, created_at", { count: "exact" })
         .eq("category", "safety").neq("status", "resolved")
         .order("created_at").order("id").range(safetyOffset, safetyOffset + safetyPageSize - 1)
@@ -117,46 +137,68 @@ export default async function SupportPage({ searchParams }: {
 
   return <main className="request-page">
     <header className="request-nav"><div className="container request-nav-inner">
-      <Link href={home} className="back-link">Back to dashboard</Link>
-      {admin && <Link href="/admin/saved-replies" className="back-link">Saved replies</Link>}
-      {selected && <Link href="/support" className="back-link">{admin ? "Support queue" : "My cases"}</Link>}
+      {!coordinator && <Link href={home} className="back-link">Back to dashboard</Link>}
+      {staff && <Link href="/admin/saved-replies" className="back-link">Saved replies</Link>}
+      {selected && <Link href="/support" className="back-link">{staff ? "Support queue" : "My cases"}</Link>}
     </div></header>
     <div className={`container request-shell ${styles.shell}`}>
-      <div className="request-heading"><h1>{admin ? "Support queue" : "HGO support"}</h1></div>
+      <div className="request-heading"><h1>{staff ? "Support queue" : "HGO support"}</h1></div>
       {detail?.error && <p className="form-error" role="alert">We couldn’t load this case. Try refreshing.</p>}
       {selected && <section className={`request-card ${styles.card}`}>
         <h2>{selected.subject}</h2>
-        {admin && selected.category === "safety" && selected.status !== "resolved" &&
+        {staff && selected.category === "safety" && selected.status !== "resolved" &&
           <p><span className="support-safety-badge">High priority</span></p>}
         <p>{reference(selected.id)} · {categories[selected.category as keyof typeof categories]} · {labelStatus(selected.status as keyof typeof statuses)}</p>
         {admin && <p className="form-hint">Requester ID {selected.requester_id}</p>}
         {selected.job_id && <p className="form-hint">
-          Booking {related?.job_title || selected.job_id}
+          Booking {contact?.job_title || related?.job_title || selected.job_id}
           {admin && <> · {selected.job_id} · <Link href="/admin#jobs-bookings">Open Jobs &amp; Bookings</Link></>}
         </p>}
         {selected.payout_id && <p className="form-hint">
           Payout {related?.payout_reference || selected.payout_id}
           {admin && <> · <Link href="/admin#payouts">Open Payouts</Link></>}
         </p>}
+        {selectedEscalation?.escalated_at && <p className="form-hint">Escalated to admin</p>}
+        {contact && <details>
+          <summary>Requester and case details</summary>
+          <dl>
+            <dt>Name</dt><dd>{contact.full_name || "Not set"}</dd>
+            <dt>Phone</dt><dd>{contact.phone || "Not set"}</dd>
+            <dt>Email</dt><dd>{contact.email || "Not set"} · {contact.email_verified ? "Confirmed" : "Unconfirmed"}</dd>
+            <dt>Account status</dt><dd>{contact.account_status}</dd>
+            {contact.role === "handyman" && <>
+              <dt>Identity verification</dt><dd>{contact.verification_status?.replaceAll("_", " ") || "Pending"}</dd>
+              <dt>Service areas</dt><dd>{contact.service_areas?.join(", ") || "Not set"}</dd>
+              <dt>Services offered</dt><dd>{contact.services?.join(", ") || "Not set"}</dd>
+            </>}
+            {contact.job_status && <><dt>Booking status</dt><dd>{contact.job_status.replaceAll("_", " ")}</dd></>}
+            {contact.payment_status && <><dt>Payment status</dt><dd>{contact.payment_status.replaceAll("_", " ")}</dd></>}
+            {contact.payout_status && <><dt>Payout status</dt><dd>{contact.payout_status.replaceAll("_", " ")}</dd></>}
+          </dl>
+        </details>}
+        {coordinator && selected.status !== "resolved" && (
+          <CoordinatorCaseActions key={selected.id} caseId={selected.id} escalated={Boolean(selectedEscalation?.escalated_at)}
+            canRemind={contact?.role === "handyman" && contact.account_status === "active" && !contact.email_verified} />
+        )}
         {messageError && <p className="form-error" role="alert">We couldn’t load the conversation.</p>}
         <div className={styles.list}>{messages?.map(message => <article className={styles.message} key={message.id}>
-          <strong>{message.from_support ? "HGO support" : admin ? "Requester" : "You"}</strong>
+          <strong>{message.from_support ? "HGO support" : staff ? "Requester" : "You"}</strong>
           <p className="form-hint"><time dateTime={message.created_at}>{timeLabel(message.created_at)}</time></p>
           <p className={styles.messageBody}>{message.body}</p>
         </article>)}</div>
-        {!messageError && <CaseForm key={selected.id} admin={admin} caseId={selected.id}
+        {!messageError && (!coordinator || selected.status !== "resolved") && <CaseForm key={selected.id} admin={admin} coordinator={coordinator} caseId={selected.id}
           activeSafetyReview={selected.category === "safety" && selected.status !== "resolved"}
           closedSafetyReview={selected.category === "safety" && selected.status === "resolved"} />}
       </section>}
       {!caseId && <>
-        {!admin && !queueError && <section className={`request-card ${styles.card}`}>
+        {!staff && !queueError && <section className={`request-card ${styles.card}`}>
           <h2>{safetyJobId ? "Report a safety concern" : "Get help"}</h2>
           {safetyJobId && <p className="privacy-note">Move somewhere safe before sending this report. If you’re in immediate danger, contact emergency services. Your report goes to HGO support and pauses the booking for review. The other party sees the booking status.</p>}
           {jobId && !safetyJobId && <p className="form-hint">This case will be linked to the booking you opened it from.</p>}
           {payoutId && <p className="form-hint">This case will be linked to the selected payout.</p>}
           <CaseForm admin={false} jobId={jobId} payoutId={payoutId} safetyJobId={safetyJobId} />
         </section>}
-        {admin && <section className={`request-card ${styles.card} ${safetyCount > 0 ? styles.priorityCard : ""}`}>
+        {staff && <section className={`request-card ${styles.card} ${safetyCount > 0 ? styles.priorityCard : ""}`}>
           <h2>Active safety concerns{!safetyResult.error && ` (${safetyCount})`}</h2>
           {safetyResult.error ? <p className="form-error" role="alert">We couldn’t load safety concerns. Refresh to try again.</p>
             : safetyResult.data?.length ? <div className={styles.list}>{safetyResult.data.map(item =>
@@ -180,13 +222,15 @@ export default async function SupportPage({ searchParams }: {
           </div>}
         </section>}
         {!safetyOnly && <section className={`request-card ${styles.card}`}>
-          <h2>{admin ? "Cases" : "My cases"}</h2>
-          {admin && <nav className={`button-row ${styles.filters}`} aria-label="Filter support cases">
+          <h2>{staff ? "Cases" : "My cases"}</h2>
+          {staff && <nav className={`button-row ${styles.filters}`} aria-label="Filter support cases">
             {(["open", "awaiting_customer", "resolved", "all"] as const).map(item =>
               <Link key={item} href={queueUrl(item)} aria-current={status === item ? "page" : undefined}
                 className={status === item ? "btn btn-navy" : "btn btn-outline-dark"}>
                 {item === "all" ? "All" : labelStatus(item)}
               </Link>)}
+            {hasEscalations && <Link href={queueUrl("escalated")} aria-current={status === "escalated" ? "page" : undefined}
+              className={status === "escalated" ? "btn btn-navy" : "btn btn-outline-dark"}>Escalated</Link>}
           </nav>}
           {queueError ? <p className="form-error" role="alert">We couldn’t load support cases.</p>
             : cases?.length ? <div className={styles.list}>{cases.slice(0, pageSize).map(item =>
