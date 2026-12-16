@@ -24,6 +24,10 @@ export async function POST(request: Request) {
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.RENDER_EXTERNAL_URL || "https://handyman-on-the-go.onrender.com";
     if (!secret) return NextResponse.json({ error: "Payment service is not configured yet." }, { status: 503 });
 
+    if (secret.startsWith("sk_live_")) {
+      return NextResponse.json({ error: "Wallet top-ups are unavailable during the live payment pilot." }, { status: 403 });
+    }
+
     const admin = createAdminClient();
     const reference = `hgo_topup_${user.id.replaceAll("-", "").slice(0, 12)}_${Date.now()}_${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`;
     const { error: insertError } = await admin.from("handyman_access_wallet_transactions").insert({
