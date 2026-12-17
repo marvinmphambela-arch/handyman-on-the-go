@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { vehiclePhotoAngles } from "@/lib/transport-services";
+import { vehiclePhotoAngles, vehicleTypeLabel } from "@/lib/transport-services";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -59,7 +59,7 @@ export default function TransportOfferVehicle({ offerId, jobId, revision }: {
         <figcaption className="form-hint">{photo.label}</figcaption>
       </figure>)}
     </div>}
-    <p><strong>{vehicle.vehicle_type} · {vehicle.make_model}</strong></p>
+    <p><strong>{vehicleTypeLabel(vehicle.vehicle_type)} · {vehicle.make_model}</strong></p>
     <p>Approx. payload {vehicle.payload_kg.toLocaleString("en-ZA")} kg · Crew of {vehicle.crew_size}</p>
     <p>Loading help {vehicle.loading_included ? "included" : "excluded"}
       {vehicle.disposal_included !== null && ` · Lawful disposal ${vehicle.disposal_included ? "included" : "excluded"}`}</p>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { prepareCameraPhoto } from "@/lib/prepare-camera-photo";
-import { vehiclePhotoAngles } from "@/lib/transport-services";
+import { vehiclePhotoAngles, vehicleTypes } from "@/lib/transport-services";
 import { createClient } from "@/lib/supabase/client";
 
 export type VehicleProfile = {
@@ -85,10 +85,22 @@ export default function TransportVehicleForm({ handymanId, profile }: {
 
   return <form className="request-card form-step" id="transport-vehicle" onSubmit={save}>
     <h3>Vehicle profile</h3>
-    <label className="field-label" htmlFor="vehicle-type">Vehicle type</label>
-    <select className="choice-select" id="vehicle-type" name="vehicleType" defaultValue={profile?.vehicle_type ?? "Bakkie"}>
-      <option>Bakkie</option><option>Van</option><option>Truck</option>
-    </select>
+    <fieldset className="choice-fieldset" disabled={saving}>
+      <legend className="field-label">Vehicle type</legend>
+      <div className="choice-grid">
+        {vehicleTypes.map(type => <label className="choice-option" key={type.value}>
+          <input type="radio" name="vehicleType" value={type.value}
+            defaultChecked={type.value === (profile?.vehicle_type ?? "Bakkie")} required />
+          <svg viewBox="0 0 32 22" width="32" height="22" fill="none" stroke="currentColor"
+            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={type.outline} />
+            <circle cx="10" cy="16" r="3" />
+            <circle cx="24" cy="16" r="3" />
+          </svg>
+          <span>{type.label}</span>
+        </label>)}
+      </div>
+    </fieldset>
     <label className="field-label" htmlFor="vehicle-model">Make and model</label>
     <input id="vehicle-model" name="makeModel" defaultValue={profile?.make_model} minLength={2} maxLength={80} required />
     <label className="field-label" htmlFor="vehicle-payload">Approximate payload (kg)</label>
