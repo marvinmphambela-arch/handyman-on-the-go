@@ -191,7 +191,7 @@ export default function HandymanProfileForm({ profile }: { profile: Profile | nu
     <input id="handyman-experience" type="number" min="0" max="60" value={experience} onChange={e=>setExperience(e.target.value)} />
     <label className="field-label" htmlFor="handyman-bio">About your work</label>
     {services.some(service => transportServices.includes(service)) && <p className="form-hint">
-      For moving and rubble jobs, list your vehicle type (bakkie or truck), approximate load capacity, and how many people can help load.
+      For moving and rubble jobs, list your vehicle type (pick-up, van or truck), approximate load capacity, and how many people can help load.
     </p>}
     <textarea id="handyman-bio" rows={4} maxLength={600} placeholder="Briefly describe your experience and the work you do." value={bio} onChange={e=>setBio(e.target.value)} />
     <label className="choice-option"><input type="checkbox" checked={available} onChange={e=>setAvailable(e.target.checked)} /> I am currently available for work</label>

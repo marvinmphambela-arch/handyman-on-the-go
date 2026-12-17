@@ -407,7 +407,7 @@ ${description.trim()}`
             </div>
           </details>}
           <label className="field-label" htmlFor="job-title">Give your job a short title</label><input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={
-            rubbleRemoval ? "e.g. Remove a bakkie load of building rubble"
+            rubbleRemoval ? "e.g. Remove a pick-up load of building rubble"
               : smallMove ? "e.g. Move a sofa and four boxes"
               : service === "Plumbing" ? "e.g. Leaking kitchen tap"
               : "Summarise the job in a few words"
