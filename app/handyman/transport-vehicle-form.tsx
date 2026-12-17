@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { prepareCameraPhoto } from "@/lib/prepare-camera-photo";
+import { vehiclePhotoAngles } from "@/lib/transport-services";
 import { createClient } from "@/lib/supabase/client";
 
 export type VehicleProfile = {
@@ -9,20 +11,15 @@ export type VehicleProfile = {
   payload_kg: number;
   crew_size: number;
   registration: string;
-  photo_path: string;
-};
-
-const extensions: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
+  photo_paths: string[] | null;
 };
 
 export default function TransportVehicleForm({ handymanId, profile }: {
   handymanId: string;
   profile: VehicleProfile | null;
 }) {
-  const [photoPath, setPhotoPath] = useState(profile?.photo_path ?? "");
+  const [photoPaths, setPhotoPaths] = useState(profile?.photo_paths ?? []);
+  const [chosenPhotos, setChosenPhotos] = useState<(File | null)[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -32,14 +29,14 @@ export default function TransportVehicleForm({ handymanId, profile }: {
     if (saving) return;
     const form = event.currentTarget;
     const values = new FormData(form);
-    const photo = values.get("photo");
     const registration = String(values.get("registration") ?? "").trim().toUpperCase();
     if (!/^[A-Z0-9][A-Z0-9 -]{1,19}$/.test(registration)) {
       setError("Enter a valid registration using letters, digits, spaces or hyphens.");
       return;
     }
-    if (!(photo instanceof File && photo.size) && !photoPath) {
-      setError("Add a photo showing your vehicle and its load area.");
+    const missingAngle = vehiclePhotoAngles.find((_, index) => !chosenPhotos[index] && !photoPaths[index]);
+    if (missingAngle) {
+      setError(`Add the ${missingAngle.toLowerCase()} photo before saving.`);
       return;
     }
 
@@ -48,38 +45,39 @@ export default function TransportVehicleForm({ handymanId, profile }: {
     setNotice("");
     try {
       const supabase = createClient();
-      let path = photoPath;
-      if (photo instanceof File && photo.size) {
-        const extension = extensions[photo.type];
-        if (!extension || photo.size > 5 * 1024 * 1024) {
-          setError("Use a JPG, PNG or WebP vehicle photo of up to 5 MB.");
-          return;
+      const paths = await Promise.all(vehiclePhotoAngles.map(async (angle, index) => {
+        const file = chosenPhotos[index];
+        if (!file) return photoPaths[index];
+
+        let photo: File;
+        try {
+          photo = await prepareCameraPhoto(file);
+        } catch {
+          throw new Error(`Could not read the ${angle.toLowerCase()} photo. Try a JPG, PNG or WebP image.`);
         }
-        path = `${handymanId}/${crypto.randomUUID()}.${extension}`;
-        const upload = await supabase.storage.from("transport-vehicle-photos").upload(path, photo);
-        if (upload.error) {
-          setError("Could not upload the photo. Please try again.");
-          return;
-        }
-      }
+        if (photo.size > 5 * 1024 * 1024) throw new Error(`The ${angle.toLowerCase()} photo is too large.`);
+        const path = `${handymanId}/${crypto.randomUUID()}.jpg`;
+        const { error: uploadError } = await supabase.storage.from("transport-vehicle-photos").upload(path, photo);
+        if (uploadError) throw new Error(`Could not upload the ${angle.toLowerCase()} photo. Please try again.`);
+        return path;
+      }));
       const { error: saveError } = await supabase.rpc("save_transport_vehicle_profile", {
         p_vehicle_type: values.get("vehicleType"),
         p_make_model: String(values.get("makeModel") ?? "").trim(),
         p_payload_kg: Number(values.get("payload")),
         p_crew_size: Number(values.get("crew")),
         p_registration: registration,
-        p_photo_path: path,
+        p_photo_paths: paths,
       });
       if (saveError) {
         setError("Could not save the vehicle. Check the details and try again.");
         return;
       }
-      setPhotoPath(path);
-      const input = form.elements.namedItem("photo");
-      if (input instanceof HTMLInputElement) input.value = "";
+      setPhotoPaths(paths);
+      setChosenPhotos([]);
       setNotice("Vehicle profile saved.");
-    } catch {
-      setError("Could not save the vehicle. Please try again.");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not save the vehicle. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -100,9 +98,33 @@ export default function TransportVehicleForm({ handymanId, profile }: {
     <label className="field-label" htmlFor="vehicle-registration">Registration number</label>
     <input id="vehicle-registration" name="registration" defaultValue={profile?.registration} maxLength={20} required />
     <p className="form-hint">The booked customer and HGO admins can see the full registration.</p>
-    <label className="field-label" htmlFor="vehicle-photo">{photoPath ? "Replace vehicle photo" : "Vehicle photo"}</label>
-    <input id="vehicle-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required={!photoPath} />
-    <p className="form-hint">Show the vehicle and load area. Blur the plate or keep it out of frame because customers see this photo on offers.</p>
+    <fieldset className="choice-fieldset" disabled={saving}>
+      <legend className="field-label">Vehicle photos</legend>
+      <p className="form-hint">Show all four views. Cover the registration plates before taking photos, or blur them before uploading. Customers see these photos on offers.</p>
+      {vehiclePhotoAngles.map((angle, index) => {
+        function choose(event: React.ChangeEvent<HTMLInputElement>) {
+          const file = event.target.files?.[0];
+          if (file) {
+            setChosenPhotos(current => vehiclePhotoAngles.map((_, slot) => slot === index ? file : current[slot] ?? null));
+            setError("");
+            setNotice("");
+          }
+          event.target.value = "";
+        }
+        return <div className="review-row" key={angle}>
+          <strong>{angle}</strong>
+          <p className="form-hint">{chosenPhotos[index]?.name ?? (photoPaths[index] ? "Photo saved" : "Photo required")}</p>
+          <div className="button-row">
+            <label className="btn btn-outline-dark" htmlFor={`vehicle-camera-${index}`}>Take photo</label>
+            <input id={`vehicle-camera-${index}`} type="file" accept="image/*" capture="environment"
+              onChange={choose} className="visually-hidden" aria-label={`Take ${angle.toLowerCase()} vehicle photo`} />
+            <label className="btn btn-outline-dark" htmlFor={`vehicle-upload-${index}`}>Upload photo</label>
+            <input id={`vehicle-upload-${index}`} type="file" accept="image/jpeg,image/png,image/webp"
+              onChange={choose} className="visually-hidden" aria-label={`Upload ${angle.toLowerCase()} vehicle photo`} />
+          </div>
+        </div>;
+      })}
+    </fieldset>
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="form-hint" role="status">{notice}</p>}
     <button className="btn btn-orange" type="submit" disabled={saving}>{saving ? "Saving…" : "Save vehicle"}</button>
