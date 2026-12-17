@@ -1,5 +1,7 @@
 "use client";
 
+import { searchGautengAddresses, splitAddressSearch } from "@/lib/gauteng-address-search";
+import DropOffAddress from "./drop-off-address";
 import { fairPriceGuidanceEnabled } from "@/lib/fairprice-visibility";
 
 import { useEffect, useMemo, useState } from "react";
@@ -25,11 +27,6 @@ type BusinessSite = {
   longitude: number;
 };
 
-function splitAddressSearch(query: string) {
-  const trimmed = query.trim();
-  const match = /^(\d+[a-z]?(?:[-/]\d+[a-z]?)?)\s+(?=[\p{L}\d])(.+)$/iu.exec(trimmed);
-  return match ? { number: match[1], streetQuery: match[2] } : { number: "", streetQuery: trimmed };
-}
 
 const steps = ["The job", "Location", "Review"];
 const photoAccept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
@@ -51,6 +48,7 @@ export default function NewRequestPage() {
   const [activeTransportServices, setActiveTransportServices] = useState<string[]>([]);
   const [service, setService] = useState("Plumbing");
   const [dropOffArea, setDropOffArea] = useState("");
+  const [dropOffAddress, setDropOffAddress] = useState("");
   const smallMove = service === SMALL_MOVES;
   const rubbleRemoval = service === RUBBLE_REMOVAL;
   const [title, setTitle] = useState("");
@@ -60,6 +58,10 @@ export default function NewRequestPage() {
 
 ${description.trim()}`
     : description.trim();
+  const publicDropOffArea = dropOffArea.trim();
+  const privateDropOff = smallMove && dropOffAddress.trim() ? `Drop-off address: ${dropOffAddress.trim()}` : "";
+  const privateNotesLimit = 500 - (privateDropOff.length ? privateDropOff.length + 2 : 0);
+  const bookingNotes = [privateDropOff, privateSiteNotes.trim()].filter(Boolean).join("\n\n");
   const descriptionLimit = smallMove ? 1100 : 1200;
   const [urgency, setUrgency] = useState("standard");
   const [paymentMethod, setPaymentMethod] = useState<"platform" | "direct_eft">("platform");
@@ -151,35 +153,7 @@ ${description.trim()}`
         controller.abort();
       }, 8000);
       try {
-        const { number: typedNumber, streetQuery } = splitAddressSearch(addressQuery);
-        async function search(query: string) {
-          const params = new URLSearchParams({ q: `${query}, Gauteng, South Africa`, limit: "6", lang: "en", lat: "-26.2041", lon: "28.0473", bbox: "27.0,-27.5,29.5,-25.0" });
-          const response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, { signal: controller.signal });
-          if (!response.ok) throw new Error("Address search unavailable");
-          const data = await response.json();
-          return data.features ?? [];
-        }
-
-        const matches = await search(addressQuery.trim());
-        const features = !matches.length && typedNumber ? await search(streetQuery) : matches;
-        const results = features.map((feature: any) => {
-          const p = feature.properties ?? {};
-          const suburbName = p.suburb || p.district || p.locality || (p.name !== p.housenumber ? p.name : "") || "";
-          const cityName = p.city || p.county || p.state || "Gauteng";
-          const providerNumber = typeof p.housenumber === "string" || typeof p.housenumber === "number"
-            ? String(p.housenumber).trim() : "";
-          const name = typeof p.name === "string" ? p.name.trim() : "";
-          const namedAddress = splitAddressSearch(name);
-          const numberedStreetName = p.street && namedAddress.number
-            && namedAddress.streetQuery.toLowerCase() === String(p.street).trim().toLowerCase();
-          const place = name === providerNumber || numberedStreetName ? "" : name;
-          const street = p.street || place;
-          const number = typedNumber || providerNumber || (numberedStreetName ? namedAddress.number : "");
-          const addressWithoutNumber = [...new Set([street, place, suburbName, cityName, "South Africa"].filter(Boolean))].join(", ");
-          const label = [number, addressWithoutNumber].filter(Boolean).join(" ");
-          const coordinates = feature.geometry?.coordinates ?? [];
-          return { label, addressWithoutNumber, houseNumber: number, suburb: suburbName, city: cityName, longitude: Number(coordinates[0]), latitude: Number(coordinates[1]) };
-        }).filter((item: { label: string }) => item.label);
+        const results = await searchGautengAddresses(addressQuery, controller.signal);
         if (!controller.signal.aborted) setAddressSuggestions(results);
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -240,15 +214,19 @@ ${description.trim()}`
   }
 
   const canContinue = useMemo(() => {
-    if (step === 0) return title.trim().length >= 5 && description.trim().length >= 20 && jobDescription.length <= 1200 && (!smallMove || dropOffArea.trim().length >= 2) && validCrewSize;
-    if (step === 1) return suburb.trim().length > 1 && city.trim().length > 1 && address.trim().length > 4 && locationReady;
+    if (step === 0) return title.trim().length >= 5 && description.trim().length >= 20 && jobDescription.length <= 1200 && (!smallMove || (publicDropOffArea.length >= 2 && dropOffAddress.trim().length >= 5)) && validCrewSize;
+    if (step === 1) return suburb.trim().length > 1 && city.trim().length > 1 && address.trim().length > 4 && locationReady && bookingNotes.length <= 500;
     return true;
-  }, [step, title, description, jobDescription, smallMove, dropOffArea, suburb, city, address, locationReady, validCrewSize]);
+  }, [step, title, description, jobDescription, smallMove, publicDropOffArea, dropOffAddress, bookingNotes, suburb, city, address, locationReady, validCrewSize]);
 
   function next() {
     if (!canContinue) {
-      if (step === 0 && smallMove && dropOffArea.trim().length < 2) {
-        setError("Enter the drop-off suburb or area.");
+      if (step === 0 && smallMove && (publicDropOffArea.length < 2 || dropOffAddress.trim().length < 5)) {
+        setError("Select or enter the drop-off address and suburb.");
+        return;
+      }
+      if (step === 1 && bookingNotes.length > 500) {
+        setError("Shorten your private access instructions before continuing.");
         return;
       }
       if (step === 0 && jobDescription.length > 1200) {
@@ -327,7 +305,7 @@ ${description.trim()}`
         province: "Gauteng",
         street_address: address.trim(),
         ...serviceDetails,
-        private_site_notes: privateSiteNotes.trim() || null,
+        private_site_notes: bookingNotes || null,
         ...(businessId ? {
           customer_business_id: businessId,
           save_business_site_as: saveSiteAs.trim() || null
@@ -434,16 +412,17 @@ ${description.trim()}`
               : service === "Plumbing" ? "e.g. Leaking kitchen tap"
               : "Summarise the job in a few words"
           } maxLength={90}/>
-          {smallMove && <>
-            <label className="field-label" htmlFor="drop-off-area">Drop-off suburb or area</label>
-            <input id="drop-off-area" value={dropOffArea} onChange={event => setDropOffArea(event.target.value)} maxLength={75} required />
-          </>}
+          {smallMove && <DropOffAddress area={dropOffArea} address={dropOffAddress}
+            onChange={(nextArea, nextAddress) => {
+              setDropOffArea(nextArea);
+              setDropOffAddress(nextAddress);
+            }} />}
           <label className="field-label" htmlFor="description">Describe what needs to be done</label>
           {rubbleRemoval && <p id="transport-description-hint" className="form-hint">
             Include the waste type, estimated load size, and whether you need loading help. Ask for disposal to be included in the quote. Use lawful disposal sites. Hazardous materials, including asbestos, are excluded.
           </p>}
           {smallMove && <p id="transport-description-hint" className="form-hint">
-            Include the move date, large items, stairs or lift access, and loading help needed. Share exact drop-off details privately with the provider you book.
+            Include the move date, large items, stairs or lift access, and loading help needed. Only the booked provider sees the exact drop-off address.
           </p>}
           <textarea id="description" value={description} onChange={event => setDescription(event.target.value)}
             aria-describedby={rubbleRemoval || smallMove ? "transport-description-hint" : undefined}
@@ -541,7 +520,7 @@ ${description.trim()}`
             <p className="form-hint">Using an existing site name updates that saved address.</p>
           </div>}
           <label className="field-label" htmlFor="site-notes">Private access instructions (optional)</label>
-          <textarea id="site-notes" rows={2} maxLength={500} value={privateSiteNotes}
+          <textarea id="site-notes" rows={2} maxLength={privateNotesLimit} value={privateSiteNotes}
             onChange={event => setPrivateSiteNotes(event.target.value)}
             placeholder="e.g. Receiving entrance, after-hours access or on-site contact" />
           <p className="form-hint">Only the selected handyman can see these instructions after you accept an offer.</p>
@@ -552,7 +531,7 @@ ${description.trim()}`
           <div className="review-summary"><div className="review-row"><small>SERVICE</small><b>{service}</b></div><div className="review-row"><small>JOB</small><b>{title}</b><p style={{ whiteSpace: "pre-wrap" }}>{jobDescription}</p></div><div className="review-row"><small>URGENCY</small><b className="capitalize">{urgency}</b></div><div className="review-row"><small>LOCATION</small><b>{suburb}, {city}</b><p>{address}</p></div><div className="review-row"><small>PHOTOS</small><b>{photos.length ? photos.map((file) => file.name).join(", ") : "No photos added"}</b></div></div>
           <JobRequirements job={serviceDetails} />
           {businessId && <p className="form-hint">Booking for <strong>{business?.name}</strong></p>}
-          {privateSiteNotes.trim() && <div className="review-row"><small>PRIVATE ACCESS INSTRUCTIONS</small><p>{privateSiteNotes.trim()}</p></div>}
+          {bookingNotes && <div className="review-row"><small>PRIVATE BOOKING DETAILS</small><p style={{ whiteSpace: "pre-wrap" }}>{bookingNotes}</p></div>}
           <div className="payment-choice">
             <h3>How would you like to pay?</h3>
             <p className="form-hint">Choose your payment method now. Handymen will see your choice before they make an offer.</p>
