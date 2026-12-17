@@ -3,6 +3,7 @@
 import { fairPriceGuidanceEnabled } from "@/lib/fairprice-visibility";
 
 import Link from "next/link";
+import { RUBBLE_REMOVAL, transportServices } from "@/lib/transport-services";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import FairPriceGuidance from "../fairprice-guidance";
@@ -22,6 +23,11 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
   const [offer, setOffer] = useState<Offer | null>(null);
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState("");
+  const transport = transportServices.includes(service);
+  const [vehicleFeatureReady, setVehicleFeatureReady] = useState(false);
+  const [needsVehicle, setNeedsVehicle] = useState(false);
+  const [loadingIncluded, setLoadingIncluded] = useState("");
+  const [disposalIncluded, setDisposalIncluded] = useState("");
   const [arrival, setArrival] = useState("60");
   const [loading, setLoading] = useState(true);
   const [walletBalance, setWalletBalance] = useState(0);
@@ -44,6 +50,18 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
         .eq("job_id", jobId)
         .eq("handyman_id", user.id)
         .maybeSingle(), supabase.from("handyman_access_wallets").select("balance_zar").eq("handyman_id", user.id).maybeSingle(), supabase.from("handyman_access_wallet_transactions").select("amount_zar").eq("handyman_id", user.id).eq("transaction_type", "commission_debit").eq("status", "pending")]);
+      if (transport) {
+        const [vehicle, quote] = await Promise.all([
+          supabase.from("transport_vehicle_profiles").select("handyman_id").eq("handyman_id", user.id).maybeSingle(),
+          data ? supabase.from("job_offers").select("transport_loading_included, transport_disposal_included").eq("id", data.id).maybeSingle()
+            : Promise.resolve({ data: null }),
+        ]);
+        if (!active) return;
+        setVehicleFeatureReady(!vehicle.error);
+        setNeedsVehicle(!vehicle.error && !vehicle.data);
+        setLoadingIncluded(quote.data?.transport_loading_included == null ? "" : String(quote.data.transport_loading_included));
+        setDisposalIncluded(quote.data?.transport_disposal_included == null ? "" : String(quote.data.transport_disposal_included));
+      }
       if (!active) return;
       setWalletBalance(wallet?.balance_zar ?? 0);
       setPendingCommission((pendingDebits ?? []).reduce((sum, item) => sum + item.amount_zar, 0));
@@ -58,7 +76,7 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     }
     loadOffer();
     return () => { active = false; };
-  }, [jobId]);
+  }, [jobId, transport]);
 
   useEffect(() => {
     if (hasProfilePhoto) setPhotoRequiredByServer(false);
@@ -66,7 +84,11 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (needsPhoto) return;
+    if (needsPhoto || needsVehicle) return;
+    if (transport && vehicleFeatureReady && (!loadingIncluded || (service === RUBBLE_REMOVAL && !disposalIncluded))) {
+      setError("Select what is included in your transport quote.");
+      return;
+    }
     setSaving(true); setError(""); setNotice("");
     const price = Number(amount);
     const eta = Number(arrival);
@@ -82,12 +104,21 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     const values = {
       amount_zar: price,
       message: message.trim() || null,
-      estimated_arrival_minutes: eta
+      estimated_arrival_minutes: eta,
+      ...(transport && vehicleFeatureReady ? {
+        transport_loading_included: loadingIncluded === "true",
+        transport_disposal_included: service === RUBBLE_REMOVAL ? disposalIncluded === "true" : null,
+      } : {}),
     };
     const result = offer
       ? await supabase.from("job_offers").update({ ...values, ...(offer.status === "rejected" ? { status: "pending" } : {}) }).eq("id", offer.id).eq("status", offer.status).select("id, amount_zar, message, estimated_arrival_minutes, status").single()
       : await supabase.from("job_offers").insert({ job_id: jobId, handyman_id: user.id, ...values, status: "pending" }).select("id, amount_zar, message, estimated_arrival_minutes, status").single();
     if (result.error || !result.data) {
+      if (result.error?.message === "transport_vehicle_profile_required") {
+        setNeedsVehicle(true);
+        setSaving(false);
+        return;
+      }
       if (result.error?.message === "handyman_offer_profile_photo_required") {
         setPhotoRequiredByServer(true);
         setSaving(false);
@@ -114,6 +145,11 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     <Link className="btn btn-navy" href="/handyman?section=profile#my-profile">Add profile photo</Link>
   </div>;
 
+  if (transport && needsVehicle) return <div className="offer-form">
+    <p>Add a vehicle profile to send transport offers.</p>
+    <Link className="btn btn-navy" href="/handyman?section=profile#transport-vehicle">Add vehicle details</Link>
+  </div>;
+
   return <form className="offer-form" onSubmit={submit}>
     <h3>{offer?.status === "rejected" ? "Revise your offer" : offer ? "Update your offer" : "Make an offer"}</h3>
     {offer?.status === "rejected" && <p className="form-hint">Your previous offer was declined. You can change your price or details and send a revised offer while this job remains open.</p>}
@@ -126,6 +162,18 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     {crewSize > 1 && <p className="form-hint">Quote for the whole job and say how many people you’ll bring and which skills your crew can cover.</p>}
     <label className="field-label" htmlFor={`offer-message-${jobId}`}>What does your quote include? (optional)</label>
     <textarea id={`offer-message-${jobId}`} rows={3} maxLength={500} value={message} onChange={e => setMessage(e.target.value)} placeholder="Describe the work included and clarify whether materials or call-out charges are included." />
+    {transport && vehicleFeatureReady && <>
+      <label className="field-label" htmlFor={`offer-loading-${jobId}`}>Loading and unloading help</label>
+      <select className="choice-select" id={`offer-loading-${jobId}`} required value={loadingIncluded} onChange={event => setLoadingIncluded(event.target.value)}>
+        <option value="">Choose what is included</option><option value="true">Included</option><option value="false">Excluded</option>
+      </select>
+      {service === RUBBLE_REMOVAL && <>
+        <label className="field-label" htmlFor={`offer-disposal-${jobId}`}>Lawful disposal, including fees</label>
+        <select className="choice-select" id={`offer-disposal-${jobId}`} required value={disposalIncluded} onChange={event => setDisposalIncluded(event.target.value)}>
+          <option value="">Choose what is included</option><option value="true">Included</option><option value="false">Excluded</option>
+        </select>
+      </>}
+    </>}
     <label className="field-label" htmlFor={`offer-arrival-${jobId}`}>Estimated arrival</label>
     <select className="choice-select" id={`offer-arrival-${jobId}`} required value={arrival} onChange={e => setArrival(e.target.value)}>
       <option value="15">15 minutes</option>

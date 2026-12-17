@@ -20,11 +20,12 @@ type SearchState = {
   } & CustomerOfferProfile)[];
 };
 
-export default function LiveJobSearch({ jobId, title, location, photoWarning }: {
+export default function LiveJobSearch({ jobId, title, location, photoWarning, transport }: {
   jobId: string;
   title: string;
   location: string;
   photoWarning: string;
+  transport?: boolean;
 }) {
   const refreshSearch = useRef<(() => void) | null>(null);
   const [search, setSearch] = useState<SearchState | null>(null);
@@ -115,7 +116,7 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning }: 
     {photoWarning && <p className="form-error" role="alert">{photoWarning}</p>}
     {!isClosed && offers.length > 0 && <div className="job-list">
       <h3>Compare offers ({offers.length})</h3>
-      {offers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={offer} rating={offer.rating}>
+      {offers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={offer} rating={offer.rating} transportJobStatus={transport ? search?.job_status : undefined}>
         <AcceptOfferButton offerId={offer.id} disabled={unavailable} />
       </CustomerOfferCard>)}
     </div>}

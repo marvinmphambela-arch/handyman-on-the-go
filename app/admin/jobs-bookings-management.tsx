@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import TransportOfferVehicle from "@/components/transport-offer-vehicle";
+import { transportServices } from "@/lib/transport-services";
 import { createClient } from "@/lib/supabase/client";
 
 type AdminJob = {
@@ -155,6 +157,7 @@ export default function JobsBookingsManagement() {
           <div><div className="eyebrow">SERVICE &amp; LOCATION</div><div>{job.service_category || "Uncategorised"}</div><div className="form-hint">{[job.suburb, job.city, job.province].filter(Boolean).join(", ") || "Location not available"}</div></div>
           <div><div className="eyebrow">OFFERS &amp; PAYMENT</div><div>{job.offer_count ?? 0} offer(s)</div><div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🤝"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : job.payment_method === "direct_eft" ? "Direct payment" : "Not recorded"}</span></div><div className="form-hint">Payment: {job.payment_status || "No payment record"}</div><div className="form-hint">Paid: {money(job.paid_amount_zar)}</div></div>
         </div>
+        {transportServices.includes(job.service_category ?? "") && <TransportOfferVehicle jobId={job.job_id} revision={job.job_status} />}
         {job.job_status === "cancelled" && <div className="review-summary" style={{ marginTop: 12 }}>
           <strong>Cancellation</strong>
           {cancellation ? <>

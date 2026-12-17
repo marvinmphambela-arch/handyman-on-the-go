@@ -1,3 +1,4 @@
+import TransportOfferVehicle from "./transport-offer-vehicle";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
@@ -10,10 +11,11 @@ export type CustomerOfferProfile = {
   photo_path?: string | null;
 };
 
-export default function CustomerOfferCard({ offer, profile, rating, children }: {
-  offer: { id: string; amount_zar: number; estimated_arrival_minutes: number | null; message: string | null };
+export default function CustomerOfferCard({ offer, profile, rating, transportJobStatus, children }: {
+  offer: { id: string; status?: string; amount_zar: number; estimated_arrival_minutes: number | null; message: string | null };
   profile?: CustomerOfferProfile;
   rating?: { average: number | null; review_count: number };
+  transportJobStatus?: string;
   children?: ReactNode;
 }) {
   return <article className="review-summary customer-offer">
@@ -33,6 +35,8 @@ export default function CustomerOfferCard({ offer, profile, rating, children }: 
       <small>QUOTE DETAILS</small>
       <p style={{ whiteSpace: "pre-wrap" }}>{offer.message?.trim() || "No details provided about what’s included."}</p>
     </div>
+    {transportJobStatus && <TransportOfferVehicle key={`${offer.id}-${transportJobStatus}-${offer.status ?? ""}`}
+      offerId={offer.id} revision={JSON.stringify([offer.amount_zar, offer.message, offer.estimated_arrival_minutes])} />}
     {children}
   </article>;
 }

@@ -1,3 +1,4 @@
+import { transportServices } from "@/lib/transport-services";
 import InstallHgo from "@/components/install-hgo";
 import BusinessWorkspace, { type CustomerBusiness } from "./business-workspace";
 import JobRequirements, { type JobRequirements as Requirements } from "@/components/job-requirements";
@@ -173,7 +174,8 @@ export default async function AccountPage() {
                     <p>{job.description}</p>
                     <div className="section-heading"><div><h3>{acceptedOffer ? "Selected offer" : `Compare offers (${visibleOffers.length})`}</h3></div></div>
                     {visibleOffers.length === 0 ? <p className="privacy-note">No offers yet. New offers will appear here when handymen respond.</p> :
-                      <div className="job-list">{visibleOffers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={profilesByOffer.get(offer.id)} rating={ratingsByOffer.get(offer.id)}>
+                      <div className="job-list">{visibleOffers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={profilesByOffer.get(offer.id)} rating={ratingsByOffer.get(offer.id)}
+                        transportJobStatus={transportServices.includes(category ?? "") ? job.status : undefined}>
                         <div className="review-row"><small>OFFER STATUS</small><b className="capitalize">{offer.status}</b></div>
                         {offer.status === "accepted" && !job.safety_review_pending && <p className="success-note">This offer is accepted. Your booking is confirmed.</p>}
                         {canChoose && (offer.status === "pending" || offer.status === "countered") && <div className="offer-decision-actions"><AcceptOfferButton offerId={offer.id} /><DeclineOfferButton offerId={offer.id} /></div>}
