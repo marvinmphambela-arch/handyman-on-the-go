@@ -428,7 +428,12 @@ ${description.trim()}`
                   ? current.filter(skill => skill !== item) : [...current, item])}>{item}</button>)}
             </div>
           </details>
-          <label className="field-label" htmlFor="job-title">Give your job a short title</label><input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Leaking kitchen tap" maxLength={90}/>
+          <label className="field-label" htmlFor="job-title">Give your job a short title</label><input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={
+            rubbleRemoval ? "e.g. Remove a bakkie load of building rubble"
+              : smallMove ? "e.g. Move a sofa and four boxes"
+              : service === "Plumbing" ? "e.g. Leaking kitchen tap"
+              : "Summarise the job in a few words"
+          } maxLength={90}/>
           {smallMove && <>
             <label className="field-label" htmlFor="drop-off-area">Drop-off suburb or area</label>
             <input id="drop-off-area" value={dropOffArea} onChange={event => setDropOffArea(event.target.value)} maxLength={75} required />
