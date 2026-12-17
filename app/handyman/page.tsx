@@ -96,7 +96,9 @@ type HandymanNotification = {
   created_at: string;
 };
 
-export default async function HandymanDashboard() {
+export default async function HandymanDashboard({ searchParams }: {
+  searchParams: Promise<{ vehicle?: string }>;
+}) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -202,6 +204,7 @@ export default async function HandymanDashboard() {
   const weeklyDaily = earningsSummary.daily ?? [];
   const weeklyMax = Math.max(1, ...weeklyDaily.map(day => Number(day.total_zar || 0)));
 
+  const requestsVehicleForm = (await searchParams).vehicle === "setup";
   const offersTransport = profile.services?.some((service: string) => transportServices.includes(service)) === true;
   const { data: vehicle, error: vehicleError } = offersTransport
     ? await supabase.from("transport_vehicle_profiles").select("vehicle_type, make_model, payload_kg, crew_size, registration, photo_paths")
@@ -395,6 +398,14 @@ export default async function HandymanDashboard() {
       <ProfilePhotoSettings handymanId={user.id} />
       <HandymanProfileForm profile={profile} />
       {offersTransport && !vehicleError && <TransportVehicleForm handymanId={user.id} profile={vehicle as VehicleProfile | null} />}
+      {((offersTransport && vehicleError) || (requestsVehicleForm && !offersTransport)) &&
+        <section id="transport-vehicle" className="request-card">
+          <h3>Vehicle profile</h3>
+          {offersTransport
+            ? <p role="status">Vehicle details are currently unavailable. Refresh the page or <Link href="/support">contact HGO Support</Link>.</p>
+            : <p>Choose Edit Profile above and save Rubble Removal or Small House &amp; Office Moves to add your vehicle.</p>}
+        </section>}
+
         </>}
       />
     </div>

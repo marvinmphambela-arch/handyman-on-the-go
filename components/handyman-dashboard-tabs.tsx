@@ -25,19 +25,26 @@ export default function HandymanDashboardTabs({ home, bookings, cancellations, e
   }, [searchParams]);
 
   useEffect(() => {
-    const hash = window.location.hash;
-    if (active === "profile" && hash === "#my-profile") {
-      document.getElementById("my-profile")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
+    function scrollToSection() {
+      const hash = window.location.hash;
+      if (active === "profile" && (hash === "#my-profile" || hash === "#transport-vehicle")) {
+        document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      if (active !== "bookings" || !hash.startsWith("#booking-")) return;
+      const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+      if (!target) return;
+      target.closest("details")?.setAttribute("open", "");
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    if (active !== "bookings") return;
-    if (!hash.startsWith("#booking-")) return;
-    const targetId = decodeURIComponent(hash.slice(1));
-    const target = document.getElementById(targetId);
-    if (!target) return;
-    target.closest("details")?.setAttribute("open", "");
-    target.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [active]);
+
+    const frame = window.requestAnimationFrame(scrollToSection);
+    window.addEventListener("hashchange", scrollToSection);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", scrollToSection);
+    };
+  }, [active, searchParams]);
 
   const panels: Record<TabId, ReactNode> = { home, bookings, cancellations, earnings, profile };
   return <>

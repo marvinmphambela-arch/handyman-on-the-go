@@ -149,7 +149,7 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
 
   if (transport && needsVehicle) return <div className="offer-form">
     <p>Add your vehicle details and all four photos to send transport offers.</p>
-    <Link className="btn btn-navy" href="/handyman?section=profile#transport-vehicle">Add vehicle details</Link>
+    <Link className="btn btn-navy" href="/handyman?section=profile&vehicle=setup#transport-vehicle">Add vehicle details</Link>
   </div>;
 
   return <form className="offer-form" onSubmit={submit}>
