@@ -52,13 +52,15 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
         .maybeSingle(), supabase.from("handyman_access_wallets").select("balance_zar").eq("handyman_id", user.id).maybeSingle(), supabase.from("handyman_access_wallet_transactions").select("amount_zar").eq("handyman_id", user.id).eq("transaction_type", "commission_debit").eq("status", "pending")]);
       if (transport) {
         const [vehicle, quote] = await Promise.all([
-          supabase.from("transport_vehicle_profiles").select("handyman_id").eq("handyman_id", user.id).maybeSingle(),
+          supabase.from("transport_vehicle_profiles").select("*").eq("handyman_id", user.id).maybeSingle(),
           data ? supabase.from("job_offers").select("transport_loading_included, transport_disposal_included").eq("id", data.id).maybeSingle()
             : Promise.resolve({ data: null }),
         ]);
         if (!active) return;
         setVehicleFeatureReady(!vehicle.error);
-        setNeedsVehicle(!vehicle.error && !vehicle.data);
+        setNeedsVehicle(!vehicle.error && (
+          !vehicle.data || ("photo_paths" in vehicle.data && vehicle.data.photo_paths?.length !== 4)
+        ));
         setLoadingIncluded(quote.data?.transport_loading_included == null ? "" : String(quote.data.transport_loading_included));
         setDisposalIncluded(quote.data?.transport_disposal_included == null ? "" : String(quote.data.transport_disposal_included));
       }
@@ -146,7 +148,7 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
   </div>;
 
   if (transport && needsVehicle) return <div className="offer-form">
-    <p>Add a vehicle profile to send transport offers.</p>
+    <p>Add your vehicle details and all four photos to send transport offers.</p>
     <Link className="btn btn-navy" href="/handyman?section=profile#transport-vehicle">Add vehicle details</Link>
   </div>;
 

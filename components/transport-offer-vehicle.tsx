@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { vehiclePhotoAngles } from "@/lib/transport-services";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -14,7 +15,8 @@ type Vehicle = {
   photo_path: string;
   loading_included: boolean;
   disposal_included: boolean | null;
-  photoUrl: string | null;
+  photo_paths?: string[] | null;
+  photos: { url: string; label: string }[];
 };
 
 export default function TransportOfferVehicle({ offerId, jobId, revision }: {
@@ -34,9 +36,13 @@ export default function TransportOfferVehicle({ offerId, jobId, revision }: {
       });
       if (!active || !data) return;
       const rows = await Promise.all((data as Vehicle[]).map(async vehicle => {
-        const { data: photo } = await supabase.storage.from("transport-vehicle-photos")
-          .createSignedUrl(vehicle.photo_path, 300);
-        return { ...vehicle, photoUrl: photo?.signedUrl ?? null };
+        const paths = vehicle.photo_paths ?? [vehicle.photo_path];
+        const photos = await Promise.all(paths.map(async (path, index) => {
+          const { data: photo } = await supabase.storage.from("transport-vehicle-photos").createSignedUrl(path, 300);
+          const label = vehicle.photo_paths ? vehiclePhotoAngles[index] : "Vehicle";
+          return photo ? { url: photo.signedUrl, label } : null;
+        }));
+        return { ...vehicle, photos: photos.filter(photo => photo !== null) };
       }));
       if (active) setVehicles(rows);
     }
@@ -46,8 +52,13 @@ export default function TransportOfferVehicle({ offerId, jobId, revision }: {
 
   return vehicles.map(vehicle => <section className="review-row" key={vehicle.offer_id}>
     <h5>Vehicle and crew</h5>
-    {vehicle.photoUrl && <Image src={vehicle.photoUrl} alt={vehicle.make_model + " vehicle"} width={240} height={160}
-      unoptimized style={{ maxWidth: "100%", height: "auto", borderRadius: 8 }} />}
+    {vehicle.photos.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+      {vehicle.photos.map(photo => <figure key={photo.url} style={{ margin: 0 }}>
+        <Image src={photo.url} alt={`${photo.label} view of ${vehicle.make_model}`} width={240} height={160}
+          unoptimized style={{ maxWidth: "100%", height: "auto", borderRadius: 8 }} />
+        <figcaption className="form-hint">{photo.label}</figcaption>
+      </figure>)}
+    </div>}
     <p><strong>{vehicle.vehicle_type} · {vehicle.make_model}</strong></p>
     <p>Approx. payload {vehicle.payload_kg.toLocaleString("en-ZA")} kg · Crew of {vehicle.crew_size}</p>
     <p>Loading help {vehicle.loading_included ? "included" : "excluded"}

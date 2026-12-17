@@ -204,7 +204,7 @@ export default async function HandymanDashboard() {
 
   const offersTransport = profile.services?.some((service: string) => transportServices.includes(service)) === true;
   const { data: vehicle, error: vehicleError } = offersTransport
-    ? await supabase.from("transport_vehicle_profiles").select("vehicle_type, make_model, payload_kg, crew_size, registration, photo_path")
+    ? await supabase.from("transport_vehicle_profiles").select("vehicle_type, make_model, payload_kg, crew_size, registration, photo_paths")
       .eq("handyman_id", user.id).maybeSingle()
     : { data: null, error: null };
 
