@@ -235,7 +235,7 @@ ${description.trim()}`
       className={service === item ? "category-pill selected" : "category-pill"}
       onClick={() => {
         setService(item);
-        setAdditionalSkills(current => current.filter(skill => skill !== item));
+        setAdditionalSkills(current => transportServices.includes(item) ? [] : current.filter(skill => skill !== item));
       }}>{item}</button>;
   }
 
@@ -418,17 +418,22 @@ ${description.trim()}`
           <input id="crew-size" type="number" min="1" step="1" value={crewSize}
             onChange={event => setCrewSize(event.target.value)} />
           <p className="form-hint">For a crew, the lead handyman can quote for the whole job.</p>
-          <details>
+          {!rubbleRemoval && !smallMove && <details>
             <summary>Additional skills needed (optional)</summary>
             <div className="category-pills" role="group" aria-label="Additional skills">
-              {[...categories, ...activeTransportServices].filter(item => item !== service).map(item => <button key={item} type="button"
+              {categories.filter(item => item !== service).map(item => <button key={item} type="button"
                 aria-pressed={additionalSkills.includes(item)}
                 className={additionalSkills.includes(item) ? "category-pill selected" : "category-pill"}
                 onClick={() => setAdditionalSkills(current => current.includes(item)
                   ? current.filter(skill => skill !== item) : [...current, item])}>{item}</button>)}
             </div>
-          </details>
-          <label className="field-label" htmlFor="job-title">Give your job a short title</label><input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Leaking kitchen tap" maxLength={90}/>
+          </details>}
+          <label className="field-label" htmlFor="job-title">Give your job a short title</label><input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={
+            rubbleRemoval ? "e.g. Remove a bakkie load of building rubble"
+              : smallMove ? "e.g. Move a sofa and four boxes"
+              : service === "Plumbing" ? "e.g. Leaking kitchen tap"
+              : "Summarise the job in a few words"
+          } maxLength={90}/>
           {smallMove && <>
             <label className="field-label" htmlFor="drop-off-area">Drop-off suburb or area</label>
             <input id="drop-off-area" value={dropOffArea} onChange={event => setDropOffArea(event.target.value)} maxLength={75} required />
