@@ -1,3 +1,5 @@
+import TransportVehicleForm, { type VehicleProfile } from "./transport-vehicle-form";
+import { transportServices } from "@/lib/transport-services";
 import InstallHgo from "@/components/install-hgo";
 import JobRequirements, { type JobRequirements as Requirements } from "@/components/job-requirements";
 import { redirect } from "next/navigation";
@@ -200,6 +202,12 @@ export default async function HandymanDashboard() {
   const weeklyDaily = earningsSummary.daily ?? [];
   const weeklyMax = Math.max(1, ...weeklyDaily.map(day => Number(day.total_zar || 0)));
 
+  const offersTransport = profile.services?.some((service: string) => transportServices.includes(service)) === true;
+  const { data: vehicle, error: vehicleError } = offersTransport
+    ? await supabase.from("transport_vehicle_profiles").select("vehicle_type, make_model, payload_kg, crew_size, registration, photo_path")
+      .eq("handyman_id", user.id).maybeSingle()
+    : { data: null, error: null };
+
   return <main className="request-page">
     <RealtimeRefresh />
     <header className="request-nav"><div className="container request-nav-inner dashboard-nav">
@@ -386,6 +394,7 @@ export default async function HandymanDashboard() {
 <div className="section-heading" id="my-profile"><div><div className="eyebrow">YOUR PROFILE</div><h2>Professional details</h2></div></div>
       <ProfilePhotoSettings handymanId={user.id} />
       <HandymanProfileForm profile={profile} />
+      {offersTransport && !vehicleError && <TransportVehicleForm handymanId={user.id} profile={vehicle as VehicleProfile | null} />}
         </>}
       />
     </div>
