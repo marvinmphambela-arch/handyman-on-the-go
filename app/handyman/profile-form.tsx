@@ -15,7 +15,9 @@ type Profile = {
   available: boolean | null;
 };
 
-const serviceOptions = ["Plumbing", "Electrical", "Painting & Decorating", "Carpentry", "Building & Renovations", "Gardening & Outdoor", "Cleaning", "Appliance Repairs", "Roofing & Gutters", "Locks & Security", "Furniture Assembly", "General Home Repairs", "Other Home Services"];
+import { transportServices } from "@/lib/transport-services";
+
+const serviceOptions = ["Plumbing", "Electrical", "Painting & Decorating", "Carpentry", "Building & Renovations", "Gardening & Outdoor", "Cleaning", "Appliance Repairs", "Roofing & Gutters", "Locks & Security", "Furniture Assembly", "General Home Repairs", "Other Home Services", ...transportServices];
 
 const serviceAreaOptions = ["Johannesburg", "Sandton", "Randburg", "Roodepoort", "Soweto", "Midrand", "Fourways", "Alexandra", "Diepsloot", "Lenasia", "Orange Farm", "Alberton", "Germiston", "Kempton Park", "Edenvale", "Bedfordview", "Benoni", "Boksburg", "Brakpan", "Centurion", "Pretoria", "Krugersdorp", "Mogale City Local Municipality"];
 
@@ -188,6 +190,9 @@ export default function HandymanProfileForm({ profile }: { profile: Profile | nu
     <label className="field-label" htmlFor="handyman-experience">Years of experience</label>
     <input id="handyman-experience" type="number" min="0" max="60" value={experience} onChange={e=>setExperience(e.target.value)} />
     <label className="field-label" htmlFor="handyman-bio">About your work</label>
+    {services.some(service => transportServices.includes(service)) && <p className="form-hint">
+      For moving and rubble jobs, list your vehicle type (bakkie or truck), approximate load capacity, and how many people can help load.
+    </p>}
     <textarea id="handyman-bio" rows={4} maxLength={600} placeholder="Briefly describe your experience and the work you do." value={bio} onChange={e=>setBio(e.target.value)} />
     <label className="choice-option"><input type="checkbox" checked={available} onChange={e=>setAvailable(e.target.checked)} /> I am currently available for work</label>
     <p className="form-hint">When you save while available, your browser will ask permission to use your current location. Your exact location is kept private and is not shown to customers or other handymen.</p>

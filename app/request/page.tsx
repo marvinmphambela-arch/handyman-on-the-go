@@ -12,6 +12,8 @@ import JobRequirements from "@/components/job-requirements";
 import LiveJobSearch from "./live-job-search";
 import FairPriceGuidance from "../fairprice-guidance";
 
+import { RUBBLE_REMOVAL, SMALL_MOVES, transportServices } from "@/lib/transport-services";
+
 const categories = ["Plumbing", "Electrical", "Painting & Decorating", "Carpentry", "Building & Renovations", "Gardening & Outdoor", "Cleaning", "Appliance Repairs", "Roofing & Gutters", "Locks & Security", "Furniture Assembly", "General Home Repairs", "Other Home Services"];
 type BusinessSite = {
   id: string;
@@ -46,9 +48,19 @@ export default function NewRequestPage() {
   const [privateSiteNotes, setPrivateSiteNotes] = useState("");
   const serviceDetails = { site_type: siteType, crew_size: Number(crewSize), additional_skills: additionalSkills };
   const validCrewSize = /^[1-9]\d*$/.test(crewSize) && Number(crewSize) <= 2147483647;
+  const [activeTransportServices, setActiveTransportServices] = useState<string[]>([]);
   const [service, setService] = useState("Plumbing");
+  const [dropOffArea, setDropOffArea] = useState("");
+  const smallMove = service === SMALL_MOVES;
+  const rubbleRemoval = service === RUBBLE_REMOVAL;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const jobDescription = smallMove && dropOffArea.trim()
+    ? `Drop-off area: ${dropOffArea.trim()}
+
+${description.trim()}`
+    : description.trim();
+  const descriptionLimit = smallMove ? 1100 : 1200;
   const [urgency, setUrgency] = useState("standard");
   const [paymentMethod, setPaymentMethod] = useState<"platform" | "direct_eft">("platform");
   const [suburb, setSuburb] = useState("");
@@ -73,6 +85,21 @@ export default function NewRequestPage() {
   const [savedJobId, setSavedJobId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+
+    async function loadTransportServices() {
+      const { data } = await createClient().from("service_categories")
+        .select("name").in("name", transportServices).eq("active", true);
+      if (!ignore && data) {
+        setActiveTransportServices(transportServices.filter(name => data.some(row => row.name === name)));
+      }
+    }
+
+    void loadTransportServices();
+    return () => { ignore = true; };
+  }, []);
 
   useEffect(() => {
     if (!businessWorkspaceEnabled) return;
@@ -203,14 +230,31 @@ export default function NewRequestPage() {
 
   const locationReady = addressSelected || (manualAddress && jobLatitude !== null && jobLongitude !== null);
 
+  function serviceOption(item: string) {
+    return <button type="button" key={item} aria-pressed={service === item}
+      className={service === item ? "category-pill selected" : "category-pill"}
+      onClick={() => {
+        setService(item);
+        setAdditionalSkills(current => current.filter(skill => skill !== item));
+      }}>{item}</button>;
+  }
+
   const canContinue = useMemo(() => {
-    if (step === 0) return title.trim().length >= 5 && description.trim().length >= 20 && validCrewSize;
+    if (step === 0) return title.trim().length >= 5 && description.trim().length >= 20 && jobDescription.length <= 1200 && (!smallMove || dropOffArea.trim().length >= 2) && validCrewSize;
     if (step === 1) return suburb.trim().length > 1 && city.trim().length > 1 && address.trim().length > 4 && locationReady;
     return true;
-  }, [step, title, description, suburb, city, address, locationReady, validCrewSize]);
+  }, [step, title, description, jobDescription, smallMove, dropOffArea, suburb, city, address, locationReady, validCrewSize]);
 
   function next() {
     if (!canContinue) {
+      if (step === 0 && smallMove && dropOffArea.trim().length < 2) {
+        setError("Enter the drop-off suburb or area.");
+        return;
+      }
+      if (step === 0 && jobDescription.length > 1200) {
+        setError("Shorten the job description before continuing.");
+        return;
+      }
       setError(step === 0 ? (validCrewSize ? "Add a job title and a description of at least 20 characters." : "Enter a whole crew size of at least one.") : "Select an address suggestion, or enter the address and confirm the job location.");
       return;
     }
@@ -277,7 +321,7 @@ export default function NewRequestPage() {
         customer_id: authData.user.id,
         service_category_id: category.id,
         title: title.trim(),
-        description: description.trim(),
+        description: jobDescription,
         suburb: suburb.trim(),
         city: city.trim(),
         province: "Gauteng",
@@ -360,7 +404,16 @@ export default function NewRequestPage() {
               if (!event.target.checked && selectedSiteId) chooseBusinessSite("");
             }} /> Book through {business.name}
           </label>}
-          <label className="field-label" htmlFor="service">Main service</label><div className="category-pills">{categories.map((item) => <button type="button" key={item} onClick={() => { setService(item); setAdditionalSkills(current => current.filter(skill => skill !== item)); }} className={service === item ? "category-pill selected" : "category-pill"}>{item}</button>)}</div>
+          <span className="field-label" id="main-service-label">Main service</span>
+          <div className="category-pills" role="group" aria-labelledby="main-service-label">
+            {categories.map(serviceOption)}
+          </div>
+          {activeTransportServices.length > 0 && <>
+            <span className="field-label" id="transport-service-label">Moving &amp; rubble removal</span>
+            <div className="category-pills" role="group" aria-labelledby="transport-service-label">
+              {activeTransportServices.map(serviceOption)}
+            </div>
+          </>}
           <label className="field-label" htmlFor="crew-size">How many handymen do you need?</label>
           <input id="crew-size" type="number" min="1" step="1" value={crewSize}
             onChange={event => setCrewSize(event.target.value)} />
@@ -368,7 +421,7 @@ export default function NewRequestPage() {
           <details>
             <summary>Additional skills needed (optional)</summary>
             <div className="category-pills" role="group" aria-label="Additional skills">
-              {categories.filter(item => item !== service).map(item => <button key={item} type="button"
+              {[...categories, ...activeTransportServices].filter(item => item !== service).map(item => <button key={item} type="button"
                 aria-pressed={additionalSkills.includes(item)}
                 className={additionalSkills.includes(item) ? "category-pill selected" : "category-pill"}
                 onClick={() => setAdditionalSkills(current => current.includes(item)
@@ -376,7 +429,21 @@ export default function NewRequestPage() {
             </div>
           </details>
           <label className="field-label" htmlFor="job-title">Give your job a short title</label><input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Leaking kitchen tap" maxLength={90}/>
-          <label className="field-label" htmlFor="description">Describe what needs to be done</label><textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Tell the handyman what happened, what needs fixing and any useful details..." rows={5} maxLength={1200}/><div className="field-meta">{description.length}/1200 characters</div>
+          {smallMove && <>
+            <label className="field-label" htmlFor="drop-off-area">Drop-off suburb or area</label>
+            <input id="drop-off-area" value={dropOffArea} onChange={event => setDropOffArea(event.target.value)} maxLength={75} required />
+          </>}
+          <label className="field-label" htmlFor="description">Describe what needs to be done</label>
+          {rubbleRemoval && <p id="transport-description-hint" className="form-hint">
+            Include the waste type, estimated load size, and whether you need loading help. Ask for disposal to be included in the quote. Use lawful disposal sites. Hazardous materials, including asbestos, are excluded.
+          </p>}
+          {smallMove && <p id="transport-description-hint" className="form-hint">
+            Include the move date, large items, stairs or lift access, and loading help needed. Share exact drop-off details privately with the provider you book.
+          </p>}
+          <textarea id="description" value={description} onChange={event => setDescription(event.target.value)}
+            aria-describedby={rubbleRemoval || smallMove ? "transport-description-hint" : undefined}
+            placeholder="Include the details a provider needs to quote." rows={5} maxLength={descriptionLimit} />
+          <div className="field-meta">{description.length}/{descriptionLimit} characters</div>
           <label className="field-label">How urgent is it?</label><div className="urgency-options">{[["standard","Standard","Schedule at a suitable time"],["urgent","Urgent","As soon as possible"],["emergency","Emergency","Needs immediate attention"]].map(([value,label,detail])=><button type="button" key={value} onClick={() => setUrgency(value)} className={urgency === value ? "urgency-option selected" : "urgency-option"}><b>{label}</b><small>{detail}</small></button>)}</div>
           <p className="field-label" id="job-photos-label">Add photos (optional, up to 4)</p>
           <div role="group" aria-labelledby="job-photos-label">
@@ -408,7 +475,7 @@ export default function NewRequestPage() {
             </ul>}
           </div>
         </div>}
-        {step === 1 && <div className="form-step"><h2>Where is the job?</h2><p className="form-hint">Enter the location where the work is needed.</p>
+        {step === 1 && <div className="form-step"><h2>{smallMove || rubbleRemoval ? "Where is the pickup?" : "Where is the job?"}</h2><p className="form-hint">{smallMove || rubbleRemoval ? "Enter the collection address." : "Enter the location where the work is needed."}</p>
           <div className="location-note"><MapPin size={19}/><span><b>Gauteng launch area</b><small>{manualAddress ? "Enter the full address and confirm the job location." : "Select an address, then check or add the building number."}</small></span></div>
           {businessId && businessSites.length > 0 && <div>
             <label className="field-label" htmlFor="saved-business-site">Saved site</label>
@@ -477,7 +544,7 @@ export default function NewRequestPage() {
         </div>}
         {step === 2 && <div className="form-step"><h2>Review your request.</h2><p className="form-hint">Check the details before saving your request.</p>
           {fairPriceGuidanceEnabled && <FairPriceGuidance key={JSON.stringify([service, city, suburb, urgency])} service={service} city={city} suburb={suburb} urgency={urgency} province="Gauteng" />}
-          <div className="review-summary"><div className="review-row"><small>SERVICE</small><b>{service}</b></div><div className="review-row"><small>JOB</small><b>{title}</b><p>{description}</p></div><div className="review-row"><small>URGENCY</small><b className="capitalize">{urgency}</b></div><div className="review-row"><small>LOCATION</small><b>{suburb}, {city}</b><p>{address}</p></div><div className="review-row"><small>PHOTOS</small><b>{photos.length ? photos.map((file) => file.name).join(", ") : "No photos added"}</b></div></div>
+          <div className="review-summary"><div className="review-row"><small>SERVICE</small><b>{service}</b></div><div className="review-row"><small>JOB</small><b>{title}</b><p style={{ whiteSpace: "pre-wrap" }}>{jobDescription}</p></div><div className="review-row"><small>URGENCY</small><b className="capitalize">{urgency}</b></div><div className="review-row"><small>LOCATION</small><b>{suburb}, {city}</b><p>{address}</p></div><div className="review-row"><small>PHOTOS</small><b>{photos.length ? photos.map((file) => file.name).join(", ") : "No photos added"}</b></div></div>
           <JobRequirements job={serviceDetails} />
           {businessId && <p className="form-hint">Booking for <strong>{business?.name}</strong></p>}
           {privateSiteNotes.trim() && <div className="review-row"><small>PRIVATE ACCESS INSTRUCTIONS</small><p>{privateSiteNotes.trim()}</p></div>}
