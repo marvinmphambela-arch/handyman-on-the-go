@@ -1,5 +1,6 @@
 "use client";
 
+import BookingTimeline, { bookingTimeLabel } from "./booking-timeline";
 import { useCallback, useEffect, useState } from "react";
 import TransportOfferVehicle from "@/components/transport-offer-vehicle";
 import { transportServices } from "@/lib/transport-services";
@@ -170,7 +171,9 @@ export default function JobsBookingsManagement() {
             <div><b>Recorded travel compensation</b><p>{cancellation.cancellation_compensation_zar == null ? "Not recorded" : money(cancellation.cancellation_compensation_zar)}</p></div>
           </> : <p className="form-hint">{cancellationError ? "Cancellation details could not be loaded." : "Cancellation details are unavailable."}</p>}
         </div>}
-        <p className="form-hint" style={{ marginBottom: 0 }}>Posted {new Date(job.created_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}</p>
+        <p className="form-hint" style={{ marginBottom: 0 }}>Posted {bookingTimeLabel(job.created_at)}</p>
+        <BookingTimeline key={`${job.job_id}-${job.job_status}`} jobId={job.job_id} status={job.job_status}
+          postedAt={job.created_at} acceptedOffer={job.accepted_offer_amount_zar != null} />
       </article>;
       })}
       {rows.length === 0 && <p className="form-hint">No jobs or bookings match these search criteria.</p>}
