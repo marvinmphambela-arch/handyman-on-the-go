@@ -11,7 +11,8 @@ export default function HandymanProfileDetails({ accountId }: { accountId: strin
   const [error, setError] = useState(false);
 
   async function load() {
-    if (loading || details) return;
+    if (loading) return;
+    setDetails(null);
     setLoading(true);
     setError(false);
     try {
@@ -35,6 +36,9 @@ export default function HandymanProfileDetails({ accountId }: { accountId: strin
       <dt><strong>Email address</strong></dt>
       <dd>{details.email ? <a href={`mailto:${encodeURIComponent(details.email)}`}>{details.email}</a>
         : details.emailUnavailable ? "Unavailable" : "Not set"}</dd>
+      <dt><strong>Access Wallet credits</strong></dt>
+      <dd>{details.accessWalletBalance === null ? "Unavailable"
+        : `R${details.accessWalletBalance.toLocaleString("en-ZA")}`}</dd>
       <dt><strong>Service areas</strong></dt>
       <dd>{details.areas.length ? details.areas.join(", ") : "Not set"}</dd>
       <dt><strong>Services offered</strong></dt>
