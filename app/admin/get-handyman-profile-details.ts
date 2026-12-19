@@ -19,10 +19,14 @@ export async function getHandymanProfileDetails(accountId: string) {
     .select("services, service_areas").eq("id", accountId).eq("role", "handyman").maybeSingle();
   if (error || !profile) return null;
 
-  const { data, error: accountError } = await admin.auth.admin.getUserById(accountId);
+  const [{ data, error: accountError }, wallet] = await Promise.all([
+    admin.auth.admin.getUserById(accountId),
+    admin.from("handyman_access_wallets").select("balance_zar").eq("handyman_id", accountId).maybeSingle(),
+  ]);
   return {
     email: accountError ? null : data.user?.email ?? null,
     emailUnavailable: Boolean(accountError),
+    accessWalletBalance: wallet.error ? null : wallet.data?.balance_zar ?? 0,
     services: (profile.services ?? []) as string[],
     areas: (profile.service_areas ?? []) as string[],
   };
