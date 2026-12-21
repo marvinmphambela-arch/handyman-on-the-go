@@ -43,7 +43,12 @@ async function api(path, body, token) {
   } catch {
     throw new StitchRequestError(`${operation}: could not connect to Stitch.`);
   }
-  if (!response.ok) throw new StitchRequestError(`${operation}: Stitch returned HTTP ${response.status}.`);
+  if (!response.ok) {
+    const kind = response.headers.get("content-type")?.split(";")[0] === "application/json" ? "JSON" : "non-JSON";
+    const edgeId = response.headers.get("cf-ray") ?? "";
+    const trace = /^[0-9a-f]{8,32}-[A-Z]{3}$/.test(edgeId) ? ` Edge reference: ${edgeId}.` : "";
+    throw new StitchRequestError(`${operation}: Stitch returned HTTP ${response.status} (${kind}).${trace}`);
+  }
   const result = await response.json().catch(() => null);
   if (result?.success !== true) throw new StitchRequestError(`${operation}: unexpected response from Stitch.`);
   return result.data;
