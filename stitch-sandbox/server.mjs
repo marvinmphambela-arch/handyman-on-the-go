@@ -3,7 +3,9 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto
 
 const { STITCH_TEST_CLIENT_ID: clientId, STITCH_TEST_CLIENT_SECRET: clientSecret,
   STITCH_SANDBOX_PASSWORD: password, STITCH_WEBHOOK_SECRET: webhookSecret } = process.env;
-const origin = process.env.RENDER_EXTERNAL_URL;
+const publicUrl = URL.canParse(process.env.RENDER_EXTERNAL_URL ?? "")
+  ? new URL(process.env.RENDER_EXTERNAL_URL) : null;
+const origin = publicUrl?.protocol === "https:" ? publicUrl.origin : null;
 const amount = 100;
 const referencePattern = /^HGO-test-[0-9a-f-]{36}$/;
 const provider = "https://express.stitch.money";
@@ -17,7 +19,7 @@ function reply(res, status, message, form = "") {
   res.writeHead(status, {
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "no-store",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "same-origin",
     "Content-Security-Policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'",
   });
   res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>HGO Stitch sandbox</title><h1>HGO Stitch sandbox</h1><p>${message}</p>${form}</html>`);
@@ -97,7 +99,10 @@ createServer(async (req, res) => {
         '<form method="post" action="/checkout"><button>Create test payment</button></form>');
     }
     if (req.method === "POST" && url.pathname === "/checkout") {
-      if (req.headers.origin !== origin) return reply(res, 403, "Invalid request origin.");
+      const referer = req.headers.referer;
+      const requestOrigin = req.headers.origin ??
+        (referer && URL.canParse(referer) ? new URL(referer).origin : null);
+      if (requestOrigin !== origin) return reply(res, 403, "Invalid request origin.");
       const { payment } = await api("/api/v1/payment-links", {
         amount, payerName: "HGO Test Customer", merchantReference: `HGO-test-${randomUUID()}`,
       }, await getToken());
