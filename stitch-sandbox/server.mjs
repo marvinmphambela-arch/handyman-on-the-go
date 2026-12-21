@@ -25,24 +25,33 @@ function reply(res, status, message, form = "") {
   res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>HGO Stitch sandbox</title><h1>HGO Stitch sandbox</h1><p>${message}</p>${form}</html>`);
 }
 
+class StitchRequestError extends Error {}
+
 async function api(path, body, token) {
-  const response = await fetch(provider + path, {
-    method: body ? "POST" : "GET",
-    redirect: "error",
-    headers: { ...(body && { "Content-Type": "application/json" }),
-      ...(token && { Authorization: `Bearer ${token}` }) },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) throw new Error(`Stitch API returned ${response.status}`);
-  const result = await response.json();
-  if (result.success !== true) throw new Error("Stitch API request failed");
+  const operation = path.endsWith("/token") ? "Test credential check"
+    : path.endsWith("/payment-links") ? "Create payment link" : "Check payment status";
+  let response;
+  try {
+    response = await fetch(provider + path, {
+      method: body ? "POST" : "GET",
+      redirect: "error",
+      headers: { ...(body && { "Content-Type": "application/json" }),
+        ...(token && { Authorization: `Bearer ${token}` }) },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    throw new StitchRequestError(`${operation}: could not connect to Stitch.`);
+  }
+  if (!response.ok) throw new StitchRequestError(`${operation}: Stitch returned HTTP ${response.status}.`);
+  const result = await response.json().catch(() => null);
+  if (result?.success !== true) throw new StitchRequestError(`${operation}: unexpected response from Stitch.`);
   return result.data;
 }
 
 async function getToken() {
   const data = await api("/api/v1/token", { clientId, clientSecret, scope: "client_paymentrequest" });
-  if (!data?.accessToken) throw new Error("Stitch did not return a token");
+  if (!data?.accessToken) throw new StitchRequestError("Test credential check: Stitch did not return a token.");
   return data.accessToken;
 }
 
@@ -106,9 +115,12 @@ createServer(async (req, res) => {
       const { payment } = await api("/api/v1/payment-links", {
         amount, payerName: "HGO Test Customer", merchantReference: `HGO-test-${randomUUID()}`,
       }, await getToken());
+      if (!URL.canParse(payment?.link ?? "")) {
+        throw new StitchRequestError("Create payment link: Stitch did not return a valid checkout URL.");
+      }
       const checkout = new URL(payment.link);
       if (checkout.origin !== provider || checkout.username || checkout.password) {
-        throw new Error("Unexpected Stitch checkout URL");
+        throw new StitchRequestError("Create payment link: checkout host did not match the Stitch Express API reference.");
       }
       checkout.searchParams.set("redirect_url", new URL("/api/stitch/callback", origin).href);
       return res.writeHead(303, { Location: checkout.href, "Cache-Control": "no-store" }).end();
@@ -125,7 +137,8 @@ createServer(async (req, res) => {
       return reply(res, 200, paid ? "Stitch confirmed your R1.00 test payment." : "Test payment hasn’t been confirmed.");
     }
     return reply(res, 404, "Page not found.");
-  } catch {
+  } catch (error) {
+    if (error instanceof StitchRequestError) return reply(res, 502, error.message);
     return reply(res, 502, "Unable to verify the Stitch request. Try again.");
   }
 }).listen(Number(process.env.PORT || 10000), "0.0.0.0");
