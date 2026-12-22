@@ -39,7 +39,7 @@ export default function HelpAndPoliciesPage() {
       <section className="request-card" id="pricing">
         <h2>Pricing structure</h2>
         <p>Independent providers set their own quotes in South African rand. Compare the offers you receive and review the quoted price and what it covers before booking. Where available, FairPrice provides a guide to labour costs for the service and area. The accepted offer sets the agreed price.</p>
-        <p>HGO charges providers a commission on the accepted labour amount. Providers use the Access Wallet for applicable commission and can see their balance and transactions in Earnings.</p>
+        <p>HGO charges providers a commission of 10% of the accepted labour amount. Providers use the Access Wallet for applicable commission and can see their balance and transactions in Earnings.</p>
       </section>
       <section className="request-card" id="payments">
         <h2>Payment process</h2>
@@ -55,7 +55,7 @@ export default function HelpAndPoliciesPage() {
       </section>
       <section className="request-card" id="refunds-and-cancellations">
         <h2>Refund &amp; Cancellation Policy</h2>
-        <p>You can cancel an open request or cancel a confirmed booking before work starts. Travel compensation may apply once five minutes have passed after your handyman marks themselves as on the way. HGO shows any applicable amount before you confirm the cancellation. Once work has started, request a cancellation review through the booking.</p>
+        <p>You can cancel an open request or cancel a confirmed booking before work starts. R250 in travel compensation may apply once five minutes have passed after your handyman marks themselves as on the way. HGO shows any applicable amount before you confirm the cancellation. Once work has started, request a cancellation review through the booking.</p>
         <p>For duplicate platform payments, payments that could not be applied to a job, or other refund requests, contact HGO Support with the booking and payment reference. HGO reviews the circumstances and will explain the outcome and any refund due. For a direct payment, contact the provider who received the payment. HGO Support can help review the booking if you need assistance.</p>
       </section>
       <section className="request-card" id="contact">
