@@ -33,12 +33,16 @@
 .brand-mark-small{width:42px;height:42px;flex-basis:42px;border-radius:11px;gap:4px}
 
 
-.hgo-hero-mark{display:flex;align-items:center;justify-content:center;min-height:390px}
-.hgo-hero-card{width:min(100%,390px);aspect-ratio:1/1;background:#102747;border-radius:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;box-shadow:0 28px 70px #061a2a35}
+.hero-team-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 24px;
+}
 
-
-.hgo-hero-caption{color:#fff;font-size:12px;font-weight:750;letter-spacing:.16em;text-align:center}
-@media(max-width:760px){.hgo-hero-mark{min-height:290px}.hgo-hero-card{width:min(78%,300px);border-radius:26px}}
+@media (max-width: 760px) {
+  .hero-team-photo { margin-top: 8px; border-radius: 16px; }
+}
 
 /* Handyman offer form */
 .offer-form{margin-top:24px;padding-top:22px;border-top:1px solid #edf0ed}.offer-form h3{font-size:18px;margin:0 0 8px;color:var(--navy)}.offer-form .field-label{margin-top:15px}.offer-form input,.offer-form textarea{display:block;width:100%;border:1px solid #dfe5e2;border-radius:8px;padding:13px 14px;font:inherit;font-size:13px;color:var(--ink);outline:none;background:#fff}.offer-form input:focus,.offer-form textarea:focus{border-color:#df8b4b;box-shadow:0 0 0 3px #f28a321c}.offer-form textarea{resize:vertical;line-height:1.6}.offer-form .btn{margin-top:17px}
@@ -1193,14 +1197,6 @@ a.support-safety-badge:hover {
 }
 
 
-.brand .brand-mark,
-.hgo-hero-icon {
+.brand .brand-mark {
   background: #10283d url("/hgo-home-512.png?v=2") center / contain no-repeat;
-}
-
-.hgo-hero-icon {
-  display: block;
-  width: 66%;
-  aspect-ratio: 1;
-  border-radius: 20%;
 }
