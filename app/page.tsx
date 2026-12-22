@@ -43,7 +43,7 @@ export default function Home() {
         unoptimized
       />
     </div>
-    <div className="container hero-foot"><span><MapPin size={15}/> Launching in Gauteng, South Africa</span><span>For homes. For businesses. For the people who make them work.</span></div></section>
+    <div className="container hero-foot"><span><MapPin size={15}/> Now serving Gauteng, South Africa</span><span>For homes. For businesses. For the people who make them work.</span></div></section>
 
     <section className="value-strip"><div className="container value-grid"><div><BadgeCheck/><span><b>Your choice comes first</b><small>Compare before you decide</small></span></div><div><Clock3/><span><b>Less back-and-forth</b><small>One place to find help</small></span></div><div><Star/><span><b>Work that matters</b><small>More opportunities for local pros</small></span></div></div></section>
 
@@ -63,7 +63,7 @@ export default function Home() {
 
     <section className="partner-cta" id="handymen"><div className="container partner-inner"><div><div className="eyebrow">GOOD HANDS. MORE OPPORTUNITY.</div><h2>Your skills deserve<br/>to be in demand.</h2><p>For independent handymen and service professionals ready to connect with customers and grow their work.</p></div><a className="btn btn-light" href="/signup">Join the community <ArrowRight size={17}/></a></div></section>
 
-    <section className="bottom-cta"><div className="container cta-inner"><div><div className="eyebrow">YOUR PLACE. YOUR PEOPLE. YOUR CHOICE.</div><h2>Let’s get that job<br/>off your list.</h2><p>Handyman on the Go is preparing to launch in Gauteng.</p></div><a className="btn btn-orange" href="/signup">Get started <ArrowRight size={17}/></a></div></section>
+    <section className="bottom-cta"><div className="container cta-inner"><div><div className="eyebrow">YOUR PLACE. YOUR PEOPLE. YOUR CHOICE.</div><h2>Let’s get that job<br/>off your list.</h2><p>Post a job and compare offers from local handymen in Gauteng.</p></div><a className="btn btn-orange" href="/signup">Get started <ArrowRight size={17}/></a></div></section>
     <footer><div className="container footer-inner"><a className="brand footer-brand" href="/"><BrandMark small/><span className="brand-name">Handyman <span className="brand-accent">on the Go</span><sup>™</sup></span></a><span>Your Home. Your Choice. Your Handyman.</span><a href="/help-and-policies">Help &amp; Policies</a><small>Built for South Africa.</small></div></footer>
   </main>;
 }
