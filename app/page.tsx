@@ -35,10 +35,10 @@ export default function Home() {
       </div>
       <Image
         className="hero-team-photo"
-        src="/home-service-team.webp"
+        src="/home-service-team.webp?v=2"
         alt="Handymen and service providers together with tools and moving supplies"
-        width={400}
-        height={415}
+        width={1231}
+        height={1277}
         priority
         unoptimized
       />
