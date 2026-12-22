@@ -1,15 +1,15 @@
 import Image from "next/image";
 import InstallHgo from "@/components/install-hgo";
 import { fairPriceGuidanceEnabled } from "@/lib/fairprice-visibility";
-import { ArrowRight, BadgeCheck, Bolt, Brush, Check, ChevronRight, Clock3, Hammer, House, MapPin, Paintbrush, ShieldCheck, Sparkles, Star, Wrench } from "lucide-react";
+import { ArrowRight, BadgeCheck, Bolt, Check, ChevronRight, Clock3, Hammer, House, Leaf, MapPin, Paintbrush, ShieldCheck, Sparkles, Star, Wrench } from "lucide-react";
 
 const services = [
-  { name: "Plumbing", detail: "Leaks, taps, toilets & geysers", icon: Wrench },
-  { name: "Electrical", detail: "Faults, fittings & installations", icon: Bolt },
-  { name: "Painting", detail: "Interior, exterior & touch-ups", icon: Paintbrush },
-  { name: "Carpentry", detail: "Doors, cupboards & repairs", icon: Hammer },
-  { name: "Home repairs", detail: "Everyday fixes around your home", icon: House },
-  { name: "Cleaning", detail: "A fresher space, without the hassle", icon: Brush }
+  { name: "Plumbing", image: "plumbing", detail: "Leaks, taps, toilets & geysers", icon: Wrench },
+  { name: "Electrical", image: "electrical", detail: "Faults, fittings & installations", icon: Bolt },
+  { name: "Painting", image: "painting", detail: "Interior, exterior & touch-ups", icon: Paintbrush },
+  { name: "Carpentry", image: "carpentry", detail: "Doors, cupboards & repairs", icon: Hammer },
+  { name: "Home repairs", image: "home-repairs", detail: "Everyday fixes around your home", icon: House },
+  { name: "Yard clean-up", image: "yard-cleanup", detail: "Leaves, small branches & outdoor tidying", icon: Leaf }
 ];
 
 function BrandMark({ small = false }: { small?: boolean }) {
@@ -47,7 +47,15 @@ export default function Home() {
 
     <section className="value-strip"><div className="container value-grid"><div><BadgeCheck/><span><b>Your choice comes first</b><small>Compare before you decide</small></span></div><div><Clock3/><span><b>Less back-and-forth</b><small>One place to find help</small></span></div><div><Star/><span><b>Work that matters</b><small>More opportunities for local pros</small></span></div></div></section>
 
-    <section className="section" id="services"><div className="container"><div className="section-heading"><div><div className="eyebrow">A HAND FOR EVERY TO-DO</div><h2>What needs doing<br/><em>around your place?</em></h2></div><a className="text-link" href="/signup">Explore services <ArrowRight size={16}/></a></div><div className="service-grid">{services.map(({name,detail,icon:Icon})=><a className="service-card" href="/signup" key={name}><span className="service-icon"><Icon size={22}/></span><b>{name}</b><small>{detail}</small><ChevronRight className="service-arrow" size={17}/></a>)}</div></div></section>
+    <section className="section" id="services"><div className="container"><div className="section-heading"><div><div className="eyebrow">A HAND FOR EVERY TO-DO</div><h2>What needs doing<br/><em>around your place?</em></h2></div><a className="text-link" href="/signup">Explore services <ArrowRight size={16}/></a></div><div className="service-grid">{services.map(({ name, image, detail, icon: Icon }) => (
+      <a className="service-card service-card-photo" href="/signup" key={name}>
+        <Image src={`/services/${image}.webp`} alt="" fill unoptimized className="service-card-image" />
+        <span className="service-icon" aria-hidden="true"><Icon size={22} /></span>
+        <b>{name}</b>
+        <small>{detail}</small>
+        <ChevronRight className="service-arrow" size={17} aria-hidden="true" />
+      </a>
+    ))}</div></div></section>
 
     {fairPriceGuidanceEnabled && <section className="fair section" id="fairprice"><div className="container fair-grid"><div><div className="eyebrow">A FAIRER STARTING POINT</div><h2>See labour guidance.<br/><em>Compare offers.</em></h2><p>FairPrice shows labour pricing guidance where verified rates are available. Customers can see it after selecting a job location, and handymen can use it when preparing an offer.</p><a className="text-link" href="/signup">See how requests work <ArrowRight size={16}/></a></div><div className="fair-panel"><div className="fair-panel-top"><span className="fair-symbol"><Sparkles size={20}/></span></div><h3>FairPrice guidance</h3><strong>Labour pricing for your service and area.</strong><p>Where available, you’ll see an approved per-job labour range or a verified hourly rate. Your handyman sets the final quote.</p><div className="fair-check"><Check size={15}/> Compare actual quotes before booking</div></div></div></section>}
 

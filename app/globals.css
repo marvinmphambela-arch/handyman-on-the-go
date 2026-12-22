@@ -1200,3 +1200,31 @@ a.support-safety-badge:hover {
 .brand .brand-mark {
   background: #10283d url("/hgo-home-512.png?v=2") center / contain no-repeat;
 }
+
+.service-card-photo {
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--navy);
+  color: #fff5e6;
+  border-color: transparent;
+}
+
+.service-card-image {
+  z-index: -2;
+  object-fit: cover;
+  object-position: right center;
+}
+
+.service-card-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #0b1d30 0%, #0b1d30f5 27%, #0b1d30bd 64%, #0b1d304f 100%);
+}
+
+.service-card-photo .service-icon { background: #0b1d30; color: #ff9d50; }
+.service-card-photo b { font-size: 18px; }
+.service-card-photo small { max-width: 75%; color: #fff5e6; font-size: 13px; }
+.service-card-photo .service-arrow { color: #fff5e6; filter: drop-shadow(0 1px 3px #0b1d30); }
+.service-card-photo:focus-visible { outline: 3px solid #a84f0c; outline-offset: 3px; }
