@@ -1,3 +1,4 @@
+import Image from "next/image";
 import InstallHgo from "@/components/install-hgo";
 import { fairPriceGuidanceEnabled } from "@/lib/fairprice-visibility";
 import { ArrowRight, BadgeCheck, Bolt, Brush, Check, ChevronRight, Clock3, Hammer, House, MapPin, Paintbrush, ShieldCheck, Sparkles, Star, Wrench } from "lucide-react";
@@ -32,12 +33,15 @@ export default function Home() {
         <div className="hero-install"><InstallHgo className="btn hero-install-button" showIcon /></div>
         <div className="hero-assurance"><span className="assurance-icon"><ShieldCheck size={19}/></span><span><b>Good work starts with a good choice.</b><small>Compare offers. Choose with confidence.</small></span></div>
       </div>
-      <div className="hero-art hgo-hero-mark" aria-hidden="true">
-        <div className="hgo-hero-card">
-          <span className="hgo-hero-icon" />
-          <span className="hgo-hero-caption">HANDYMAN ON THE GO™</span>
-        </div>
-      </div>
+      <Image
+        className="hero-team-photo"
+        src="/home-service-team.webp"
+        alt="Handymen and service providers together with tools and moving supplies"
+        width={400}
+        height={415}
+        priority
+        unoptimized
+      />
     </div>
     <div className="container hero-foot"><span><MapPin size={15}/> Launching in Gauteng, South Africa</span><span>For homes. For businesses. For the people who make them work.</span></div></section>
 
