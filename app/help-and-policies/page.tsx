@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Help & Policies | Handyman on the Go",
@@ -15,7 +18,25 @@ const sections = [
   ["contact", "Contact information"],
 ] as const;
 
-export default function HelpAndPoliciesPage() {
+async function getCommissionPercent() {
+  try {
+    const { data } = await createAdminClient()
+      .from("platform_financial_settings")
+      .select("commission_percent")
+      .eq("id", true)
+      .single();
+    return typeof data?.commission_percent === "number" ? data.commission_percent : null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function HelpAndPoliciesPage() {
+  const commissionPercent = await getCommissionPercent();
+  const commission = commissionPercent === null
+    ? "a commission on the accepted labour amount"
+    : `a commission of ${commissionPercent}% of the accepted labour amount`;
+
   return <main className="request-page">
     <header className="request-nav">
       <div className="container request-nav-inner">
@@ -39,7 +60,7 @@ export default function HelpAndPoliciesPage() {
       <section className="request-card" id="pricing">
         <h2>Pricing structure</h2>
         <p>Independent providers set their own quotes in South African rand. Compare the offers you receive and review the quoted price and what it covers before booking. Where available, FairPrice provides a guide to labour costs for the service and area. The accepted offer sets the agreed price.</p>
-        <p>HGO charges providers a commission of 10% of the accepted labour amount. Providers use the Access Wallet for applicable commission and can see their balance and transactions in Earnings.</p>
+        <p>HGO charges providers {commission}. Providers use the Access Wallet for applicable commission and can see their balance and transactions in Earnings.</p>
       </section>
       <section className="request-card" id="payments">
         <h2>Payment process</h2>
