@@ -112,7 +112,7 @@ export default async function HandymanDashboard({ searchParams }: {
 
   if (profile?.role !== "handyman") redirect("/account");
 
-  const [opportunitiesResult, rejectedOffersResult, bookingsResult, notificationsResult, walletResult, walletTransactionsResult, earningsResult, payoutsResult, carryforwardsResult, earningsSummaryResult, profilePhotoResult] = await Promise.all([
+  const [opportunitiesResult, rejectedOffersResult, bookingsResult, notificationsResult, walletResult, walletTransactionsResult, earningsResult, payoutsResult, carryforwardsResult, earningsSummaryResult, profilePhotoResult, launchCreditResult] = await Promise.all([
     supabase.from("jobs")
       .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, province, urgency, payment_method, created_at, service_categories(name)")
       .eq("status", "open")
@@ -135,9 +135,11 @@ export default async function HandymanDashboard({ searchParams }: {
     supabase.from("handyman_payout_requests").select("id, payout_type, gross_amount_zar, fee_amount_zar, net_amount_zar, status, requested_at").eq("handyman_id", user.id).order("requested_at", { ascending: false }).limit(10),
     supabase.from("handyman_commission_carryforwards").select("remaining_amount_zar").eq("handyman_id", user.id).gt("remaining_amount_zar", 0),
     supabase.rpc("get_handyman_earnings_summary", { p_handyman_id: user.id }),
-    supabase.storage.from("handyman-profile-photos").list(user.id, { search: "profile" })
+    supabase.storage.from("handyman-profile-photos").list(user.id, { search: "profile" }),
+    supabase.from("handyman_launch_credit_awards").select("granted_at, spent_zar").eq("handyman_id", user.id).maybeSingle()
   ]);
 
+  const launchCredit = launchCreditResult.data;
   const hasProfilePhoto = profilePhotoResult.error ? null
     : (profilePhotoResult.data ?? []).some(photo => photo.name === "profile" && photo.id !== null);
 
@@ -350,6 +352,13 @@ export default async function HandymanDashboard({ searchParams }: {
   <summary>Access Wallet <span>Top up and view recent activity</span></summary>
   <section className="request-card earnings-inner-card">
     <p>Use your Access Wallet to keep your account ready for offers.</p>
+    {launchCredit && (
+      <p className="privacy-note">
+        {launchCredit.granted_at
+          ? `R${100 - launchCredit.spent_zar} of your R100 sign-up credit remains for job commission.`
+          : "Your R100 sign-up credit is reserved. It will be added once HGO approves your identity verification."}
+      </p>
+    )}
     <AccessWalletTopup />
   </section>
   {walletTransactions.length === 0 ? <p className="privacy-note">No wallet transactions yet.</p> : walletTransactions.map(item => <div className="earnings-compact-row" key={item.id}>

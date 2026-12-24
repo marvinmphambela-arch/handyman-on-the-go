@@ -17,7 +17,7 @@ function isValidSouthAfricanPhone(value: string) {
   return /^(?:0[1-8]\d{8}|\+27[1-8]\d{8})$/.test(compact);
 }
 
-export default function AuthForm({ mode }: { mode: Mode }) {
+export default function AuthForm({ mode, launchCreditOpen = false }: { mode: Mode; launchCreditOpen?: boolean }) {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -88,6 +88,12 @@ export default function AuthForm({ mode }: { mode: Mode }) {
         {mode === "signup" && <><label className="field-label" htmlFor="full-name">Full name</label><input id="full-name" autoComplete="name" required value={fullName} onChange={e=>setFullName(e.target.value)} maxLength={100} />
           <label className="field-label" htmlFor="phone">Phone number</label><input id="phone" type="tel" autoComplete="tel" placeholder="082 123 4567 or +27 82 123 4567" required minLength={10} maxLength={25} title="Enter a valid South African number, such as 082 123 4567 or +27 82 123 4567." value={phone} onChange={e=>setPhone(e.target.value)} />
           <fieldset className="choice-fieldset"><legend className="field-label">I want to join as</legend><p className="choice-help">Choose the type of account you want to create.</p><label className={role === "customer" ? "choice-card selected" : "choice-card"}><input type="radio" name="account-role" value="customer" checked={role === "customer"} onChange={() => setRole("customer")} /><span className="choice-card-copy"><strong>Customer</strong><small>I need help with a job.</small></span><span className="choice-indicator" aria-hidden="true" /></label><label className={role === "handyman" ? "choice-card selected" : "choice-card"}><input type="radio" name="account-role" value="handyman" checked={role === "handyman"} onChange={() => setRole("handyman")} /><span className="choice-card-copy"><strong>Handyman</strong><small>I offer home services.</small></span><span className="choice-indicator" aria-hidden="true" /></label></fieldset></>}
+        {mode === "signup" && launchCreditOpen && (
+          <p className="privacy-note">
+            The first 500 new handymen to sign up and confirm their email get R100 in Access Wallet credit
+            after HGO verifies their identity. Use the credit towards HGO commission on completed jobs.
+          </p>
+        )}
         <label className="field-label" htmlFor="email">Email address</label><input id="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} />
         <label className="field-label" htmlFor="password">Password</label>
         <div style={{ position: "relative" }}>
