@@ -4,6 +4,7 @@ export const exportLimit = 10000;
 export const labels = {
   platform_commission: "Commission withheld from platform earnings",
   wallet_commission: "Commission collected through Access Wallet",
+  promotional_commission: "Promotional credit used for commission",
   instant_withdrawal_fee: "Instant withdrawal fees",
   customer_payment: "Verified customer payments",
   payment_needs_review: "Payment exceptions"
@@ -12,7 +13,8 @@ export const labels = {
 type EntryKind = keyof typeof labels;
 
 export type RevenueReport = {
-  totals: Record<EntryKind | "entry_count", number>;
+  totals: Record<Exclude<EntryKind, "promotional_commission"> | "entry_count", number>
+    & { promotional_commission?: number };
   outstanding_commission: number;
   entries: {
     id: string;
