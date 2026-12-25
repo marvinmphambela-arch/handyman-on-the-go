@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
+import { verifyLiveBookingPayment } from "@/lib/paystack/live-booking-payments";
 
 export function livePayoutPilot() {
   const paymentKey = process.env.PAYSTACK_SECRET_KEY;
@@ -17,14 +18,19 @@ export function livePayoutPilot() {
 export async function verifyLivePayoutFunding(
   admin: ReturnType<typeof createAdminClient>,
   payoutId: string,
-  pilot: NonNullable<ReturnType<typeof livePayoutPilot>>,
+  scope: NonNullable<ReturnType<typeof livePayoutPilot>> | "bookings",
 ) {
+  const pilot = scope === "bookings" ? null : scope;
   const { data: payout, error: payoutError } = await admin.from("handyman_payout_requests")
-    .select("handyman_id, gross_amount_zar, requested_at")
+    .select("handyman_id, gross_amount_zar, requested_at, paystack_domain")
     .eq("id", payoutId).single();
-  if (payoutError || payout.handyman_id !== pilot.handymanId
+  if (payoutError) throw payoutError;
+  if (!pilot && payout.paystack_domain !== "live") {
+    throw new Error("This withdrawal needs its original payout configuration.");
+  }
+  if (pilot && (payout.handyman_id !== pilot.handymanId
       || !(Date.parse(payout.requested_at) >= pilot.startsAt)
-      || !(Number(payout.gross_amount_zar) <= pilot.maxZar)) {
+      || !(Number(payout.gross_amount_zar) <= pilot.maxZar))) {
     throw new Error("This payout is outside the live pilot.");
   }
 
@@ -36,22 +42,31 @@ export async function verifyLivePayoutFunding(
   }
 
   const { data: earnings, error: earningsError } = await admin.from("handyman_earnings")
-    .select("id, job_id").eq("handyman_id", pilot.handymanId)
+    .select("id, job_id, labour_amount_zar").eq("handyman_id", payout.handyman_id)
     .in("id", allocations.map(row => row.earning_id));
   if (earningsError || earnings.length !== allocations.length
-      || earnings.some(earning => earning.job_id !== pilot.jobId)) {
+      || (pilot && earnings.some(earning => earning.job_id !== pilot.jobId))) {
     throw new Error("Could not verify the jobs funding this payout.");
   }
 
-  const { data: payments, error: paymentError } = await admin.from("customer_job_payments")
-    .select("id, job_id, payment_reference, amount_zar, paid_at")
-    .eq("status", "paid").eq("handyman_id", pilot.handymanId)
+  let paymentQuery = admin.from("customer_job_payments")
+    .select("id, job_id, customer_id, handyman_id, payment_reference, amount_zar, currency, paid_at")
+    .eq("status", "paid").eq("handyman_id", payout.handyman_id)
     .in("job_id", earnings.map(row => row.job_id));
+  if (!pilot) paymentQuery = paymentQuery.not("verified_live_at", "is", null);
+  const { data: payments, error: paymentError } = await paymentQuery;
   if (paymentError || payments.length !== earnings.length) {
     throw new Error("Each reserved earning must have a confirmed customer payment.");
   }
 
+  const labourByJob = new Map(earnings.map(earning => [earning.job_id, earning.labour_amount_zar]));
   for (const payment of payments) {
+    if (!pilot) {
+      if (payment.amount_zar !== labourByJob.get(payment.job_id) || !await verifyLiveBookingPayment(payment)) {
+        throw new Error("Paystack could not confirm the live payment funding this withdrawal.");
+      }
+      continue;
+    }
     if (!(Date.parse(payment.paid_at ?? "") >= pilot.startsAt)) {
       throw new Error("This withdrawal includes earnings from before the live pilot.");
     }

@@ -1,18 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isLiveBookingPaymentReference, isLiveBookingPayoutReference } from "@/lib/paystack/live-booking-config";
+import { recordVerifiedLiveBookingPayment } from "@/lib/paystack/live-booking-payments";
+import { zarToCents } from "@/lib/paystack/transfers";
 
 export const runtime = "nodejs";
-
-function zarToKobo(value: unknown): number | null {
-  const amount = String(value ?? "");
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(amount);
-  if (!match) return null;
-  const whole = Number(match[1]);
-  const fraction = Number((match[2] ?? "").padEnd(2, "0"));
-  const kobo = whole * 100 + fraction;
-  return Number.isSafeInteger(kobo) ? kobo : null;
-}
 
 export async function POST(request: Request) {
   console.info("Paystack webhook request received.");
@@ -35,11 +28,11 @@ export async function POST(request: Request) {
 
   const supplied = Buffer.from(signature, "hex");
   const secrets = [paymentSecret, transferSecret].filter((value): value is string => Boolean(value));
-  const validSignature = secrets.some(secret => {
+  const signingKey = secrets.find(secret => {
     const expected = createHmac("sha512", secret).update(rawBody).digest();
     return supplied.length === expected.length && timingSafeEqual(supplied, expected);
   });
-  if (!validSignature) {
+  if (!signingKey) {
     console.warn("Paystack webhook rejected: signature did not match configured API secret keys.");
     return NextResponse.json({ error: "Invalid signature." }, { status: 401 });
   }
@@ -62,6 +55,10 @@ export async function POST(request: Request) {
       if (typeof reference !== "string" || currency !== "ZAR" || !Number.isSafeInteger(amount) || amount <= 0) {
         return NextResponse.json({ received: true });
       }
+      if (isLiveBookingPayoutReference(reference)
+        && (!signingKey.startsWith("sk_live_") || transfer.domain !== "live")) {
+        return NextResponse.json({ received: true });
+      }
 
       const { data: payout, error: payoutLookupError } = await admin
         .from("handyman_payout_requests")
@@ -82,7 +79,7 @@ export async function POST(request: Request) {
         ? transfer.recipient.recipient_code
         : null;
 
-      const expectedAmountKobo = zarToKobo(payout.net_amount_zar);
+      const expectedAmountKobo = zarToCents(payout.net_amount_zar);
       if (expectedAmountKobo === null
           || amount !== expectedAmountKobo
           || !payout.paystack_recipient_code_snapshot
@@ -127,6 +124,17 @@ export async function POST(request: Request) {
     }
 
     const metadata = payment.metadata || {};
+
+    if (isLiveBookingPaymentReference(reference)) {
+      const { data: checkout, error } = await admin.from("customer_job_payments")
+        .select("id, job_id, customer_id, handyman_id, amount_zar, currency, payment_reference")
+        .eq("payment_reference", reference).maybeSingle();
+      if (error) throw error;
+      if (!checkout) return NextResponse.json({ received: true });
+      const result = await recordVerifiedLiveBookingPayment(admin, checkout);
+      if (!result) throw new Error("Live payment verification is pending.");
+      return NextResponse.json({ received: true, jobPayment: result });
+    }
 
     // Customer job payments are matched against the server-created payment row.
     // The database RPC is idempotent and arbitrates late/duplicate successful attempts.

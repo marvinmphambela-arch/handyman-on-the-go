@@ -27,4 +27,16 @@ Open http://localhost:3000.
 4. Add complete role-aware RLS policies and server-side transaction logic before enabling production writes.
 
 ## Project status
+
 This is the first development scaffold, not a production-ready marketplace. Authentication, real photo uploads, database-backed request submission, live bidding, bookings, admin workflows, notifications, payments and comprehensive RLS policies remain to be implemented and tested. The request wizard currently runs as a browser preview and does not publish or persist jobs. No market price figures are supplied; FairPrice must use verified, admin-managed catalogue data.
+
+## Live Paystack booking rollout
+
+Production Render follows `fix/instant-payout-safety`. Leave both booking rollout flags off for the first deployment.
+
+1. Verify that production Supabase has the booking safety review, eight-hour release, instant payout hardening and weekly payout reservation migrations. Apply [live_booking_payments.sql](supabase/live_booking_payments.sql) before deploying this change. The migration preserves historical payment records and adds receipt verification for new live bookings.
+2. Confirm that the live payment and transfer keys belong to the HGO Paystack merchant, the live webhook reaches `https://handymanonthego.co.za/api/paystack/webhook`, and the merchant can fund and approve transfers. Complete and reconcile a controlled live booking through checkout, job completion and payout before widening access. Resolve earlier pending payment and payout attempts from their original Paystack references.
+3. Set `PAYSTACK_LIVE_BOOKING_PAYOUTS_ENABLED=true` and `PAYSTACK_LIVE_BOOKING_PAYMENTS_ENABLED=true` on the production service when ready. A customer with a confirmed email can pay the accepted ZAR offer for an eligible in-progress Platform Payment booking. The assigned handyman needs an active saved payout account and a live Paystack recipient. Withdrawable earnings use verified live receipts and the existing release time.
+4. Schedule HTTPS POST requests to `/api/internal/weekly-payouts` on Mondays in Johannesburg and to `/api/internal/weekly-payout-reconciliation` for regular status checks. Supply `Authorization: Bearer <WEEKLY_PAYOUT_CRON_TOKEN>` from the scheduler's secret environment. Weekly reservations include earnings released by Monday at 00:00 Johannesburg time. Approve transfers in Paystack where required.
+
+To pause new booking checkouts, set `PAYSTACK_LIVE_BOOKING_PAYMENTS_ENABLED=false`. Keep the live keys and webhook configured to reconcile existing payments and payouts. If checkout initialization leaves an attempt without a saved link, verify the original reference in Paystack before changing the attempt or issuing a replacement. Review `refund_required` and `duplicate_paid` receipts from their saved references.

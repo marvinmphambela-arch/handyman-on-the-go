@@ -1,7 +1,7 @@
-import { runStagingWeeklyPayouts } from "@/lib/paystack/weekly-payouts";
+import { runWeeklyPayouts } from "@/lib/paystack/weekly-payouts";
 
 export const runtime = "nodejs";
 
 export function POST(request: Request) {
-  return runStagingWeeklyPayouts(request, "submit");
+  return runWeeklyPayouts(request, "submit");
 }

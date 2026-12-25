@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { livePayoutPilot, verifyLivePayoutFunding } from "@/lib/paystack/live-payout-pilot";
-import { decryptBankAccountNumber } from "@/lib/security/bank-account-encryption";
+import { liveBookingPayoutsEnabled } from "@/lib/paystack/live-booking-config";
+import { getOrCreatePayoutRecipient } from "@/lib/paystack/payout-recipients";
 import {
   assertLiveSouthAfricaRecipient,
-  createSouthAfricaRecipient,
   initiateSouthAfricaTransfer,
-  verifySouthAfricaTransfer
+  verifySouthAfricaTransfer,
+  zarToCents
 } from "@/lib/paystack/transfers";
 
 export const runtime = "nodejs";
@@ -56,11 +57,12 @@ export async function POST(request: Request) {
 
   const isLive = transferKey.startsWith("sk_live_");
   const pilot = isLive ? livePayoutPilot() : null;
+  const generalLivePayouts = liveBookingPayoutsEnabled();
   const collectionsAreLive = process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_live_");
-  if (!isLive && collectionsAreLive) {
+  if (isLive !== Boolean(collectionsAreLive)) {
     return NextResponse.json({ error: "Payment and payout modes do not match." }, { status: 503 });
   }
-  if ((!isLive && !transferKey.startsWith("sk_test_")) || (isLive && !pilot)) {
+  if (!isLive && !transferKey.startsWith("sk_test_")) {
     return NextResponse.json({ error: "Payout mode is not configured." }, { status: 503 });
   }
 
@@ -76,10 +78,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Enter a valid withdrawal amount." }, { status: 400 });
     }
 
-    if (pilot && (handymanId !== pilot.handymanId || amountZar > pilot.maxZar)) {
-      return NextResponse.json({ error: "This withdrawal is outside the live payout pilot." }, { status: 403 });
-    }
-
     const admin = createAdminClient();
 
     // First look for an existing reservation. Recovery must not depend on the
@@ -90,7 +88,7 @@ export async function POST(request: Request) {
     // processing. Never create a second request for the same reserved earnings.
     const { data: pendingRequests, error: pendingError } = await admin
       .from("handyman_payout_requests")
-      .select("id, gross_amount_zar, fee_amount_zar, net_amount_zar, paystack_recipient_code_snapshot, transfer_reference, transfer_status")
+      .select("id, gross_amount_zar, fee_amount_zar, net_amount_zar, paystack_recipient_code_snapshot, transfer_reference, transfer_status, transfer_code, paystack_domain")
       .eq("handyman_id", handymanId)
       .eq("payout_type", "instant")
       .in("status", ["requested", "processing"])
@@ -106,9 +104,16 @@ export async function POST(request: Request) {
     let grossAmountZar: number;
     let feeAmountZar: number;
     let netAmountKobo: number;
-    let expectedRecipientCode: string | null = null;
 
     const pending = pendingRequests?.[0];
+    const bookingPayout = pending ? pending.paystack_domain === "live" : generalLivePayouts;
+    if (bookingPayout && !isLive) {
+      return NextResponse.json({ error: "This withdrawal requires live Paystack configuration." }, { status: 503 });
+    }
+    if (isLive && !bookingPayout && (!pilot || handymanId !== pilot.handymanId || amountZar > pilot.maxZar)) {
+      return NextResponse.json({ error: "This withdrawal is outside the live payout pilot." }, { status: 403 });
+    }
+
     if (pending) {
       if (Number(pending.gross_amount_zar) !== amountZar) {
         return NextResponse.json({
@@ -123,67 +128,35 @@ export async function POST(request: Request) {
       // Recovery must use only the recipient saved with the original request.
       // Never fall back to the handyman's current bank account.
       recipientCode = savedRecipientCode;
-      expectedRecipientCode = savedRecipientCode;
 
       payoutRequestId = pending.id;
       grossAmountZar = Number(pending.gross_amount_zar);
       feeAmountZar = Number(pending.fee_amount_zar);
       // Convert the database decimal string to cents without relying on binary
       // floating-point rounding.
-      const netAmount = String(pending.net_amount_zar);
-      const [whole = "0", fraction = ""] = netAmount.split(".");
-      if (!/^\d+$/.test(whole) || !/^\d{0,2}$/.test(fraction)) {
+      const netAmountCents = zarToCents(pending.net_amount_zar);
+      if (netAmountCents === null) {
         throw new Error("Saved payout amount is not a valid ZAR decimal.");
       }
-      netAmountKobo = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+      netAmountKobo = netAmountCents;
     } else {
       // Only a genuinely new withdrawal uses the current active bank account.
       // Existing requests above always recover against their saved recipient.
-      const { data: bank, error: bankError } = await admin
-        .from("handyman_bank_accounts")
-        .select("id, bank_name, bank_code, account_holder_name, account_number_ciphertext, account_number_last4, paystack_recipient_code, is_active")
-        .eq("handyman_id", handymanId)
-        .eq("is_active", true)
-        .maybeSingle();
-
-      if (bankError) throw bankError;
-      if (!bank) {
+      recipientCode = await getOrCreatePayoutRecipient(admin, handymanId, isLive);
+      if (!recipientCode) {
         return NextResponse.json({ error: "Please save your payout bank details first." }, { status: 400 });
       }
 
-      recipientCode = bank.paystack_recipient_code as string | null;
-      if (!recipientCode) {
-        const accountNumber = decryptBankAccountNumber(bank.account_number_ciphertext);
-        const recipient = await createSouthAfricaRecipient({
-          name: bank.account_holder_name,
-          accountNumber,
-          bankCode: bank.bank_code,
-          description: "Handyman On The Go payout recipient"
-        });
+      const { data: payout, error: payoutError } = bookingPayout
+        ? await admin.rpc("reserve_booking_earnings_payout", {
+          p_handyman_id: handymanId, p_type: "instant", p_amount_zar: amountZar,
+          p_live: true, p_recipient_code: recipientCode
+        })
+        : await (await createClient()).rpc("request_instant_handyman_payout", { p_amount_zar: amountZar });
 
-        recipientCode = recipient.data.recipient_code;
-        const { error: recipientSaveError } = await admin
-          .from("handyman_bank_accounts")
-          .update({
-            paystack_recipient_code: recipientCode,
-            updated_at: new Date().toISOString()
-          })
-          .eq("id", bank.id)
-          .eq("handyman_id", handymanId);
-
-        if (recipientSaveError) throw recipientSaveError;
+      if (payoutError?.code === "P0001") {
+        return NextResponse.json({ error: payoutError.message }, { status: 409 });
       }
-      if (pilot) await assertLiveSouthAfricaRecipient(recipientCode);
-      expectedRecipientCode = recipientCode;
-
-      // This reservation RPC derives the handyman from auth.uid(), so it
-      // must run with the authenticated user's session, not service_role.
-      const sessionClient = await createClient();
-      const { data: payout, error: payoutError } = await sessionClient.rpc(
-        "request_instant_handyman_payout",
-        { p_amount_zar: amountZar }
-      );
-
       if (payoutError) throw payoutError;
 
       payoutRequestId = payout?.payout_request_id;
@@ -201,67 +174,67 @@ export async function POST(request: Request) {
       throw new Error("Payout request was found or created without valid transfer amounts.");
     }
 
-    if (pilot) {
-      await verifyLivePayoutFunding(admin, payoutRequestId, pilot);
-      if (!expectedRecipientCode) throw new Error("The saved payout recipient is missing.");
-      await assertLiveSouthAfricaRecipient(expectedRecipientCode);
-    }
-
     // Paystack transfer references must be 16-50 chars and use lowercase letters,
     // digits, dash and underscore. The request UUID makes retries idempotent.
-    const reference = `hmg_instant_${payoutRequestId.replaceAll("-", "")}`;
-
-    const { error: processingError } = await admin.rpc(
-      "mark_handyman_payout_processing",
-      {
-        p_payout_request_id: payoutRequestId,
-        p_transfer_reference: reference
-      }
-    );
-    if (processingError) throw processingError;
+    const reference = `${bookingPayout ? "hmg_live_instant_" : "hmg_instant_"}${payoutRequestId.replaceAll("-", "")}`;
 
     // Always verify the deterministic reference before attempting another
     // transfer. A verification outage is not treated as "not found".
     let transfer = await verifySouthAfricaTransfer(reference);
-    if (transfer) {
-      const verifiedRecipientCode = typeof transfer.data.recipient === "object"
-        && transfer.data.recipient !== null
-        ? transfer.data.recipient.recipient_code
-        : null;
-
-      if (transfer.data.reference !== reference
-        || transfer.data.currency !== "ZAR"
-        || transfer.data.amount !== netAmountKobo
-        || !expectedRecipientCode
-        || verifiedRecipientCode !== expectedRecipientCode) {
-        throw new Error("The existing Paystack transfer does not match this withdrawal or its saved bank recipient. Please contact support.");
+    if (!transfer) {
+      if (bookingPayout && !generalLivePayouts) {
+        return NextResponse.json({ error: "New live transfers are paused. This withdrawal remains reserved." }, { status: 503 });
       }
-    } else {
+      if (pending?.transfer_code || ["otp", "abandoned", "success", "failed", "reversed"].includes(pending?.transfer_status)) {
+        return NextResponse.json({ error: "This withdrawal is awaiting Paystack verification." }, { status: 409 });
+      }
+      const liveScope = bookingPayout ? "bookings" : pilot;
+      if (liveScope) {
+        await verifyLivePayoutFunding(admin, payoutRequestId, liveScope);
+        await assertLiveSouthAfricaRecipient(recipientCode);
+      }
+    }
+
+    const { error: processingError } = await admin.rpc("mark_handyman_payout_processing", {
+      p_payout_request_id: payoutRequestId, p_transfer_reference: reference
+    });
+    if (processingError) throw processingError;
+
+    if (!transfer) {
       try {
-        transfer = await initiateSouthAfricaTransfer({
+        await initiateSouthAfricaTransfer({
           amountKobo: netAmountKobo,
           recipientCode,
           reference,
           reason: "Handyman On The Go instant withdrawal"
         });
-      } catch (error) {
-        // Even a 4xx response is left for verification/reconciliation. Never
-        // release reserved earnings based only on an ambiguous API response.
-        console.error("Paystack transfer initiation needs verification:", error);
-        return NextResponse.json({
-          success: true,
-          payoutRequestId,
-          grossAmountZar,
-          feeAmountZar,
-          netAmountZar: netAmountKobo / 100,
-          netAmountKobo,
-          transferStatus: "pending",
-          transferReference: reference
-        });
+        transfer = await verifySouthAfricaTransfer(reference);
+      } catch {
+        console.warn("Paystack transfer initiation needs verification.", { payoutRequestId });
       }
     }
+    if (!transfer) {
+      return NextResponse.json({
+        success: true,
+        payoutRequestId,
+        grossAmountZar,
+        feeAmountZar,
+        netAmountZar: netAmountKobo / 100,
+        netAmountKobo,
+        transferStatus: "pending",
+        transferReference: reference
+      });
+    }
 
-    const transferStatus = transfer.data.status;
+    const verifiedRecipientCode = typeof transfer.data.recipient === "object"
+      ? transfer.data.recipient?.recipient_code : null;
+    if (transfer.data.reference !== reference || transfer.data.currency !== "ZAR"
+      || transfer.data.amount !== netAmountKobo || (bookingPayout && transfer.data.domain !== "live")
+      || verifiedRecipientCode !== recipientCode) {
+      throw new Error("Paystack transfer differs from the saved withdrawal.");
+    }
+
+    const transferStatus = transfer.data.status === "abandoned" ? "failed" : transfer.data.status;
 
     // Persist the Paystack transfer code and current state for reconciliation.
     // OTP approval remains manual in the Paystack dashboard; never store OTPs.
@@ -281,7 +254,7 @@ export async function POST(request: Request) {
       const { error: settleError } = await admin.rpc("settle_handyman_payout", {
         p_transfer_reference: reference,
         p_transfer_status: transferStatus,
-        p_failure_reason: transfer.data.failures
+        p_failure_reason: transfer.data.status === "abandoned" ? "Paystack verified that the transfer was abandoned." : transfer.data.failures
           ? JSON.stringify(transfer.data.failures)
           : null
       });
@@ -299,9 +272,9 @@ export async function POST(request: Request) {
       transferReference: reference
     });
   } catch (error) {
-    console.error("Instant payout failed:", error);
+    console.error("Instant payout failed.", { name: error instanceof Error ? error.name : "Database error" });
     return NextResponse.json({
-      error: error instanceof Error ? error.message : "We could not process the withdrawal."
+      error: "We could not confirm this withdrawal. Check its status or contact HGO support."
     }, { status: 500 });
   }
 }

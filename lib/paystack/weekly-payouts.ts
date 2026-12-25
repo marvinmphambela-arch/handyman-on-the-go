@@ -1,22 +1,29 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { initiateSouthAfricaTransfer, verifySouthAfricaTransfer } from "@/lib/paystack/transfers";
+import { liveBookingPayoutsEnabled } from "@/lib/paystack/live-booking-config";
+import { verifyLivePayoutFunding } from "@/lib/paystack/live-payout-pilot";
+import { getOrCreatePayoutRecipient } from "@/lib/paystack/payout-recipients";
+import {
+  assertLiveSouthAfricaRecipient, initiateSouthAfricaTransfer, verifySouthAfricaTransfer, zarToCents
+} from "@/lib/paystack/transfers";
 
 function digest(value: string) {
   return createHash("sha256").update(value).digest();
 }
 
-export async function runStagingWeeklyPayouts(request: Request, mode: "submit" | "reconcile") {
+export async function runWeeklyPayouts(request: Request, mode: "submit" | "reconcile") {
   const token = process.env.WEEKLY_PAYOUT_CRON_TOKEN;
   const authorization = request.headers.get("authorization") ?? "";
   if (!token || !timingSafeEqual(digest(authorization), digest(`Bearer ${token}`))) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
-  if (!process.env.PAYSTACK_TRANSFER_SECRET_KEY?.startsWith("sk_test_")
-      || process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_live_")) {
-    return NextResponse.json({ error: "Weekly payout staging requires a Paystack test transfer key." }, { status: 503 });
+  const transferKey = process.env.PAYSTACK_TRANSFER_SECRET_KEY;
+  const live = transferKey?.startsWith("sk_live_") === true;
+  if (live ? mode === "submit" && !liveBookingPayoutsEnabled()
+    : !transferKey?.startsWith("sk_test_") || process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_live_")) {
+    return NextResponse.json({ error: "Scheduled payouts are unavailable in this Paystack configuration." }, { status: 503 });
   }
 
   const admin = createAdminClient();
@@ -33,18 +40,36 @@ export async function runStagingWeeklyPayouts(request: Request, mode: "submit" |
       for (;;) {
         let query = admin.from("handyman_bank_accounts")
           .select("handyman_id").eq("is_active", true)
-          .not("paystack_recipient_code", "is", null)
           .order("handyman_id").limit(100);
+        if (!live) query = query.not("paystack_recipient_code", "is", null);
         if (lastHandymanId) query = query.gt("handyman_id", lastHandymanId);
         const { data: accounts, error } = await query;
         if (error) throw error;
         for (const account of accounts) {
-          const { error: reserveError } = await admin.rpc("reserve_handyman_weekly_payout", {
-            p_handyman_id: account.handyman_id
-          });
-          if (reserveError) {
+          try {
+            const handymanId = account.handyman_id;
+            if (live) {
+              const { data: available, error: balanceError } = await admin.rpc("get_live_booking_withdrawable_zar", {
+                p_handyman_id: handymanId
+              });
+              if (balanceError) throw balanceError;
+              if (Number(available) <= 0) continue;
+              const recipientCode = await getOrCreatePayoutRecipient(admin, handymanId, true);
+              if (!recipientCode) continue;
+              const { error: reserveError } = await admin.rpc("reserve_booking_earnings_payout", {
+                p_handyman_id: handymanId, p_type: "weekly", p_amount_zar: null,
+                p_live: true, p_recipient_code: recipientCode
+              });
+              if (reserveError) throw reserveError;
+            } else {
+              const { error: reserveError } = await admin.rpc("reserve_handyman_weekly_payout", {
+                p_handyman_id: handymanId
+              });
+              if (reserveError) throw reserveError;
+            }
+          } catch {
             errors += 1;
-            console.error("Weekly payout reservation failed.", { code: reserveError.code });
+            console.error("Weekly payout reservation needs review.", { handymanId: account.handyman_id });
           }
         }
         if (accounts.length < 100) break;
@@ -55,9 +80,11 @@ export async function runStagingWeeklyPayouts(request: Request, mode: "submit" |
     let lastPayoutId: string | undefined;
     for (;;) {
       let query = admin.from("handyman_payout_requests")
-        .select("id, net_amount_zar, status, transfer_code, transfer_status, transfer_reference, paystack_recipient_code_snapshot")
-        .eq("payout_type", "weekly").in("status", ["requested", "processing"])
+        .select("id, payout_type, net_amount_zar, status, transfer_code, transfer_status, transfer_reference, paystack_recipient_code_snapshot")
+        .in("status", ["requested", "processing"])
         .order("id").limit(100);
+      query = live ? query.eq("paystack_domain", "live") : query.is("paystack_domain", null);
+      if (mode === "submit" || !live) query = query.eq("payout_type", "weekly");
       if (mode === "reconcile") {
         query = query.eq("status", "processing").not("transfer_reference", "is", null);
       }
@@ -67,27 +94,27 @@ export async function runStagingWeeklyPayouts(request: Request, mode: "submit" |
 
       for (const payout of payouts) {
         try {
-          const reference = `hmg_weekly_${payout.id.replaceAll("-", "")}`;
-          const amount = Number(payout.net_amount_zar);
-          const amountCents = amount * 100;
+          const reference = `hmg_${live ? "live_" : ""}${payout.payout_type}_${payout.id.replaceAll("-", "")}`;
+          const amountCents = zarToCents(payout.net_amount_zar);
           const recipientCode = payout.paystack_recipient_code_snapshot;
-          if (!recipientCode || !Number.isSafeInteger(amount) || amount <= 0
-              || !Number.isSafeInteger(amountCents)
+          if (!recipientCode || amountCents === null || amountCents <= 0
               || (payout.transfer_reference && payout.transfer_reference !== reference)) {
             throw new Error("Invalid saved payout details.");
-          }
-
-          if (mode === "submit") {
-            const { error: processingError } = await admin.rpc("mark_handyman_payout_processing", {
-              p_payout_request_id: payout.id,
-              p_transfer_reference: reference
-            });
-            if (processingError) throw processingError;
           }
 
           let transfer = await verifySouthAfricaTransfer(reference);
           if (!transfer && mode === "submit" && !payout.transfer_code
               && !["otp", "abandoned", "success", "failed", "reversed"].includes(payout.transfer_status)) {
+            if (live) {
+              await verifyLivePayoutFunding(admin, payout.id, "bookings");
+              await assertLiveSouthAfricaRecipient(recipientCode);
+            }
+            const { error: processingError } = await admin.rpc("mark_handyman_payout_processing", {
+              p_payout_request_id: payout.id,
+              p_transfer_reference: reference
+            });
+            if (processingError) throw processingError;
+
             await initiateSouthAfricaTransfer({
               amountKobo: amountCents,
               recipientCode,
@@ -101,6 +128,7 @@ export async function runStagingWeeklyPayouts(request: Request, mode: "submit" |
 
           const details = transfer.data;
           if (details.reference !== reference || details.currency !== "ZAR" || details.amount !== amountCents
+              || (live && details.domain !== "live")
               || typeof details.recipient !== "object" || details.recipient?.recipient_code !== recipientCode) {
             throw new Error("Verified transfer does not match the saved payout.");
           }
