@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { livePayoutPilot } from "@/lib/paystack/live-payout-pilot";
+import { liveBookingPayoutsEnabled } from "@/lib/paystack/live-booking-config";
+import { initializeLiveBookingPayment } from "@/lib/paystack/live-booking-payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -26,10 +28,16 @@ export async function POST(request: Request) {
 
     const secret = process.env.PAYSTACK_SECRET_KEY;
     const live = secret?.startsWith("sk_live_") === true;
-    const pilot = live ? livePayoutPilot() : null;
     const pilotJobId = process.env.PAYSTACK_LIVE_PILOT_JOB_ID;
+    const generalLiveCheckout = liveBookingPayoutsEnabled()
+      && process.env.PAYSTACK_LIVE_BOOKING_PAYMENTS_ENABLED === "true"
+      && jobId !== pilotJobId;
+    const pilot = live && !generalLiveCheckout ? livePayoutPilot() : null;
     const pilotChargeZar = Number(process.env.PAYSTACK_LIVE_PILOT_CHARGE_ZAR);
-    if (live && (
+    if (generalLiveCheckout && !user.email_confirmed_at) {
+      return NextResponse.json({ error: "Confirm your email address before paying." }, { status: 403 });
+    }
+    if (live && !generalLiveCheckout && (
       !pilot || !process.env.PAYSTACK_TRANSFER_SECRET_KEY?.startsWith("sk_live_")
       || jobId !== pilotJobId || !user.email_confirmed_at
       || !Number.isSafeInteger(pilotChargeZar) || pilotChargeZar <= 0
@@ -42,7 +50,7 @@ export async function POST(request: Request) {
 
     const admin = createAdminClient();
     const { data: job, error: jobError } = await admin.from("jobs")
-      .select("id, customer_id, status, safety_review_pending")
+      .select("id, customer_id, status, payment_method, safety_review_pending")
       .eq("id", jobId)
       .maybeSingle();
     if (jobError) throw jobError;
@@ -66,6 +74,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "The accepted handyman offer could not be verified." }, { status: 409 });
     }
 
+    if (generalLiveCheckout) {
+      if (request.headers.get("origin") !== new URL(siteUrl).origin) {
+        return NextResponse.json({ error: "Open your booking on the HGO website to pay." }, { status: 403 });
+      }
+      if (job.payment_method !== "platform") {
+        return NextResponse.json({ error: "This booking needs Platform Payment to use Paystack checkout." }, { status: 409 });
+      }
+      return await initializeLiveBookingPayment(admin, {
+        jobId, customerId: user.id, handymanId: acceptedOffer.handyman_id, amountZar: acceptedOffer.amount_zar,
+        email: user.email, siteUrl, secret
+      });
+    }
+
     if (pilot && (acceptedOffer.handyman_id !== pilot.handymanId || acceptedOffer.amount_zar !== pilotChargeZar)) {
       return NextResponse.json({ error: "The accepted offer does not match the live pilot." }, { status: 409 });
     }
@@ -83,6 +104,7 @@ export async function POST(request: Request) {
       const { error: abandonError } = await admin.from("customer_job_payments")
         .update({ status: "abandoned", updated_at: new Date().toISOString() })
         .eq("job_id", jobId)
+        .like("payment_reference", "hgo\\_job\\_%")
         .eq("status", "pending");
       if (abandonError) throw abandonError;
     }

@@ -5,6 +5,8 @@ import JobRequirements, { type JobRequirements as Requirements } from "@/compone
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { liveBookingPayoutsEnabled } from "@/lib/paystack/live-booking-config";
 import ProfilePhotoSettings from "./profile-photo-settings";
 import HandymanProfileForm from "./profile-form";
 import HandymanOfferForm from "./offer-form";
@@ -112,7 +114,8 @@ export default async function HandymanDashboard({ searchParams }: {
 
   if (profile?.role !== "handyman") redirect("/account");
 
-  const [opportunitiesResult, rejectedOffersResult, bookingsResult, notificationsResult, walletResult, walletTransactionsResult, earningsResult, payoutsResult, carryforwardsResult, earningsSummaryResult, profilePhotoResult, launchCreditResult] = await Promise.all([
+  const showLiveBalance = liveBookingPayoutsEnabled();
+  const [opportunitiesResult, rejectedOffersResult, bookingsResult, notificationsResult, walletResult, walletTransactionsResult, earningsResult, payoutsResult, carryforwardsResult, earningsSummaryResult, profilePhotoResult, launchCreditResult, liveBalanceResult] = await Promise.all([
     supabase.from("jobs")
       .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, province, urgency, payment_method, created_at, service_categories(name)")
       .eq("status", "open")
@@ -136,7 +139,8 @@ export default async function HandymanDashboard({ searchParams }: {
     supabase.from("handyman_commission_carryforwards").select("remaining_amount_zar").eq("handyman_id", user.id).gt("remaining_amount_zar", 0),
     supabase.rpc("get_handyman_earnings_summary", { p_handyman_id: user.id }),
     supabase.storage.from("handyman-profile-photos").list(user.id, { search: "profile" }),
-    supabase.from("handyman_launch_credit_awards").select("granted_at, spent_zar").eq("handyman_id", user.id).maybeSingle()
+    supabase.from("handyman_launch_credit_awards").select("granted_at, spent_zar").eq("handyman_id", user.id).maybeSingle(),
+    showLiveBalance ? createAdminClient().rpc("get_live_booking_withdrawable_zar", { p_handyman_id: user.id }) : null
   ]);
 
   const launchCredit = launchCreditResult.data;
@@ -199,7 +203,7 @@ export default async function HandymanDashboard({ searchParams }: {
     week_total_zar?: number; week_platform_zar?: number; week_direct_zar?: number;
     daily?: { day: string; total_zar: number; platform_zar: number; direct_zar: number }[];
   };
-  const platformHeldEarnings = Number(earningsSummary.platform_available_zar ?? 0);
+  const platformHeldEarnings = Number(showLiveBalance ? liveBalanceResult?.data ?? 0 : earningsSummary.platform_available_zar ?? 0);
   const instantEligibleEarnings = platformHeldEarnings;
   const paidEarnings = Number(earningsSummary.platform_paid_zar ?? 0);
   const directEftEarnings = Number(earningsSummary.direct_payment_zar ?? 0);
@@ -339,7 +343,7 @@ export default async function HandymanDashboard({ searchParams }: {
 </section>
 
 <div className="earnings-balance-grid">
-  <section className="request-card earnings-balance-card"><small>PLATFORM AVAILABLE</small><h3>R{platformHeldEarnings.toLocaleString("en-ZA")}</h3></section>
+  <section className="request-card earnings-balance-card"><small>PLATFORM AVAILABLE</small><h3>{liveBalanceResult?.error ? "Temporarily unavailable" : `R${platformHeldEarnings.toLocaleString("en-ZA")}`}</h3></section>
   <section className="request-card earnings-balance-card"><small>PAID OUT</small><h3>R{paidEarnings.toLocaleString("en-ZA")}</h3></section>
   <section className="request-card earnings-balance-card"><small>ACCESS WALLET</small><h3>R{accessWalletBalance.toLocaleString("en-ZA")}</h3></section>
   <section className="request-card earnings-balance-card"><small>DIRECT PAYMENT EARNINGS</small><h3>R{directEftEarnings.toLocaleString("en-ZA")}</h3></section>

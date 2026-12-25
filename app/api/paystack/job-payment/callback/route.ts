@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isLiveBookingPaymentReference } from "@/lib/paystack/live-booking-config";
+import { recordVerifiedLiveBookingPayment } from "@/lib/paystack/live-booking-payments";
 
 export const runtime = "nodejs";
 
@@ -29,6 +31,13 @@ export async function GET(request: Request) {
     }
 
     destination.searchParams.set("job_id", pending.job_id);
+    if (isLiveBookingPaymentReference(reference)) {
+      const result = await recordVerifiedLiveBookingPayment(admin, { ...pending, payment_reference: reference });
+      const status = { paid: "verified", duplicate_paid: "duplicate", refund_required: "refund_required" };
+      destination.searchParams.set("job_payment", result ? status[result] : "failed");
+      return NextResponse.redirect(destination);
+    }
+
     const verifyResponse = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
       headers: { Authorization: `Bearer ${secret}` },
       cache: "no-store"

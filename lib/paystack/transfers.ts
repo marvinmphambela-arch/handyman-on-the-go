@@ -2,6 +2,13 @@ import "server-only";
 
 const PAYSTACK_API = "https://api.paystack.co";
 
+export function zarToCents(value: unknown) {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value ?? ""));
+  if (!match) return null;
+  const cents = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
 function getTransferSecretKey() {
   const key = process.env.PAYSTACK_TRANSFER_SECRET_KEY;
   if (!key) throw new Error("PAYSTACK_TRANSFER_SECRET_KEY is not configured.");
@@ -10,6 +17,7 @@ function getTransferSecretKey() {
 
 async function paystackRequest<T>(path: string, init: RequestInit): Promise<T> {
   const response = await fetch(`${PAYSTACK_API}${path}`, {
+    signal: AbortSignal.timeout(10000),
     ...init,
     headers: {
       Authorization: `Bearer ${getTransferSecretKey()}`,
@@ -49,12 +57,20 @@ export type PaystackRecipientResponse = {
   };
 };
 
+export async function isLiveSouthAfricaRecipient(recipientCode: string) {
+  try {
+    const { data } = await paystackRequest<PaystackRecipientResponse>(
+      `/transferrecipient/${encodeURIComponent(recipientCode)}`, { method: "GET" }
+    );
+    return data.domain === "live" && data.active && data.currency === "ZAR" && data.recipient_code === recipientCode;
+  } catch (error) {
+    if ((error as Error & { status?: number }).status === 404) return false;
+    throw error;
+  }
+}
+
 export async function assertLiveSouthAfricaRecipient(recipientCode: string) {
-  const { data } = await paystackRequest<PaystackRecipientResponse>(
-    `/transferrecipient/${encodeURIComponent(recipientCode)}`,
-    { method: "GET", signal: AbortSignal.timeout(10000) },
-  );
-  if (data.domain !== "live" || !data.active || data.currency !== "ZAR" || data.recipient_code !== recipientCode) {
+  if (!await isLiveSouthAfricaRecipient(recipientCode)) {
     throw new Error("The saved recipient could not be verified for live ZAR payouts.");
   }
 }
@@ -87,6 +103,7 @@ export type PaystackTransferResponse = {
     amount: number;
     currency: string;
     status: "pending" | "success" | "otp" | "failed" | "reversed" | string;
+    domain?: string;
     failures?: unknown;
     recipient?: {
       recipient_code?: string;
