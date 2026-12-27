@@ -75,7 +75,7 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
           setError("An account with this email address already exists. Please sign in instead.");
           return;
         }
-        if (data.session) router.push(requestedRole ? roleDestination[requestedRole] : "/account");
+        if (data.session) router.replace(requestedRole ? roleDestination[requestedRole] : "/account");
         else setMessage("Account created. Check your email for a confirmation link before signing in.");
       } else {
         const { data, error: authError } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
@@ -89,7 +89,7 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
           const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
           if (profile?.role === requestedRole) destination = roleDestination[requestedRole];
         }
-        router.push(destination);
+        router.replace(destination);
         router.refresh();
       }
     } catch (caught) {
