@@ -89,8 +89,8 @@ export default async function HelpAndPoliciesPage() {
         <p>HGO stores identity documents and verification selfies in private storage. Authorised HGO administrators access them for identity review.</p>
         <h3>Retention, access and deletion requests</h3>
         <p>We keep your current profile photo while your account is active. When a replacement is saved, we remove the previous photo from active storage. Customers can remove their photo in their account. If you close your account or we approve a deletion request, we aim to remove your photo from active storage within 30 days.</p>
-        <p>We delete identity documents and verification selfies from active storage within 30 days of telling you our decision. If we decline your verification, you have 30 days to appeal through HGO Support. If you appeal, we delete the files within 30 days after the appeal closes. We keep the verification outcome and decision date while your account is active.</p>
-        <p>We may keep files longer when needed for a legal obligation, investigation or active dispute. Our Information Officer approves, documents and reviews these exceptions.</p>
+        <p>We delete identity documents and verification selfies from active storage within 30 days of telling you our decision. If we decline your verification, you have 30 days to appeal through HGO Support. If you appeal, we delete the files within 30 days after the appeal closes. We keep the verification outcome and decision date while your account is active and remove that record within 30 days after account closure, subject to the exceptions below.</p>
+        <p>We may keep files longer when needed for a legal obligation, investigation or active dispute. HGO handles appeals and approves, documents and reviews these exceptions.</p>
         <p>To request access, correction or deletion, or to ask about retention, email <a href="mailto:support@handymanonthego.co.za">HGO Support</a>.</p>
       </section>
       <section className="request-card" id="contact">
