@@ -66,8 +66,8 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
   }
 
   if (alreadySubmitted) {
-    const label = existingStatus === "approved" ? "Your verification is approved." : existingStatus === "rejected" ? "Your previous submission was not approved. Please contact support for next steps." : "Your verification is under review.";
-    return <section className="request-card"><div className="eyebrow">IDENTITY VERIFICATION</div><h2>Verification submission</h2><p>{label}</p><p className="form-hint">Your identity document and selfie are stored in private storage. Only authorised administrators can access them.</p></section>;
+    const label = existingStatus === "approved" ? "Your verification is approved." : existingStatus === "rejected" ? "Your previous submission was not approved." : "Your verification is under review.";
+    return <section className="request-card"><div className="eyebrow">IDENTITY VERIFICATION</div><h2>Verification submission</h2><p>{label}</p>{existingStatus === "rejected" && <p>You can <Link href="/support">contact HGO Support to appeal</Link> within 30 days of receiving the decision.</p>}<p className="form-hint">See our <Link href="/help-and-policies#privacy">Privacy Policy</Link> for information about access to and retention of verification files.</p></section>;
   }
 
   const cameraTitle = captureKind === "selfie" ? "Take your verification selfie" : "Photograph your ID";
@@ -95,7 +95,7 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
         <p className="form-hint">{selfie ? "Selected: " + selfie.name : "Use a recent, clear photo showing your face. Maximum 10 MB."}</p>
       </section>
 
-      <p className="form-hint">Your files are stored privately for identity review by authorised HGO administrators. For questions about retention or deletion, <Link href="/support">contact HGO Support</Link>.</p>
+      <p className="form-hint">Your files are stored privately for identity review by authorised HGO administrators. See the <Link href="/help-and-policies#privacy">Privacy Policy</Link> for access and deletion requests.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       {message && <p className="privacy-note" role="status">{message}</p>}
       <button className="btn btn-orange" type="submit" disabled={busy}>{busy ? "Submitting securely..." : "Submit verification"}</button>

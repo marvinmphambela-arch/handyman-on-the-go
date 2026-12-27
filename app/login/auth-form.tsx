@@ -123,7 +123,7 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
         <button className="btn btn-orange" type="submit" disabled={busy}>{busy ? "Please wait..." : mode === "signup" ? "Create account" : "Sign in"}</button>
         {mode === "login" && <p className="form-hint"><Link href="/forgot-password">Forgot password?</Link> · <Link href="/support">Get help signing in</Link></p>}
         <p className="form-hint">{mode === "signup" ? "Already registered? " : "New to Handyman On The Go? "}<Link href={`${mode === "signup" ? "/login" : "/signup"}${roleQuery}`}>{mode === "signup" ? "Sign in" : "Create an account"}</Link></p>
-        <p className="form-hint"><Link href="/help-and-policies">Help &amp; Policies</Link></p>
+        <p className="form-hint"><Link href="/help-and-policies">Help &amp; Policies</Link> · <Link href="/help-and-policies#privacy">Privacy Policy</Link></p>
       </form>
     </div></main>;
 }
