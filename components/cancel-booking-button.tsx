@@ -26,7 +26,7 @@ export default function CancelBookingButton({ jobId, inProgress = false }: { job
     ? "No automatic travel compensation applies after work starts. Any compensation is reviewed separately."
     : fee && fee > 0
       ? `R${fee} in travel compensation will be recorded. Payment collection is handled separately.`
-      : "No travel compensation applies at the moment. It can apply five minutes after the handyman marks themselves as on the way.";
+      : "No travel compensation applies to this cancellation.";
 
   async function reviewCancellation() {
     if (busy || !reason) return;

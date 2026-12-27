@@ -77,7 +77,7 @@ export default async function HelpAndPoliciesPage() {
       </section>
       <section className="request-card" id="refunds-and-cancellations">
         <h2>Refund &amp; Cancellation Policy</h2>
-        <p>You can cancel an open request or cancel a confirmed booking before work starts. R250 in travel compensation may apply once five minutes have passed after your handyman marks themselves as on the way. HGO shows any applicable amount before you confirm the cancellation. Once work has started, request a cancellation review through the booking.</p>
+        <p>You can cancel an open request or cancel a confirmed booking before work starts. HGO shows any applicable travel compensation before you confirm the cancellation. Once work has started, request a cancellation review through the booking.</p>
         <p>For duplicate platform payments, payments that could not be applied to a job, or other refund requests, contact HGO Support with the booking and payment reference. HGO reviews the circumstances and will explain the outcome and any refund due. For a direct payment, contact the provider who received the payment. HGO Support can help review the booking if you need assistance.</p>
       </section>
       <section className="request-card" id="contact">
