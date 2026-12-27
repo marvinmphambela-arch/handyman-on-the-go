@@ -21,7 +21,7 @@ export default function Home() {
     <header className="nav-wrap"><nav className="container nav">
       <a className="brand" href="/" aria-label="Handyman on the Go home"><BrandMark/><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></a>
       <div className="nav-links"><a href="#services">Services</a><a href="#how">How it works</a>{fairPriceGuidanceEnabled && <a href="#fairprice">FairPrice</a>}</div>
-      <a className="btn btn-nav" href="/signup?role=customer">Get started <ArrowRight size={16}/></a>
+      <a className="btn btn-nav" href="/login">Sign in <ArrowRight size={16}/></a>
     </nav></header>
 
     <section className="hero"><div className="container hero-grid">
