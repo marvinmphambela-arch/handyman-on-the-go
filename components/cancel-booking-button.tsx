@@ -23,10 +23,10 @@ export default function CancelBookingButton({ jobId, inProgress = false }: { job
   const router = useRouter();
   const [fee, setFee] = useState<number | null>(null);
   const outcome = inProgress
-    ? "No automatic travel compensation applies after work starts. Any compensation is reviewed separately."
+    ? "No automatic callout cancellation fee applies after work starts. Any compensation is reviewed separately."
     : fee && fee > 0
-      ? `R${fee} in travel compensation will be recorded. Payment collection is handled separately.`
-      : "No travel compensation applies to this cancellation.";
+      ? `R${fee} in callout cancellation fee will be recorded. Payment collection is handled separately.`
+      : "No callout cancellation fee applies to this cancellation.";
 
   async function reviewCancellation() {
     if (busy || !reason) return;
@@ -35,13 +35,13 @@ export default function CancelBookingButton({ jobId, inProgress = false }: { job
     try {
       const { data, error } = await createClient().rpc("preview_customer_booking_cancellation", { p_job_id: jobId });
       if (error || typeof data !== "number") {
-        setMessage(error?.message || "We couldn’t check the travel compensation. Please try again.");
+        setMessage(error?.message || "We couldn’t check the callout cancellation fee. Please try again.");
         return;
       }
       setFee(data);
       setStep("review");
     } catch {
-      setMessage("We couldn’t check the travel compensation. Please try again.");
+      setMessage("We couldn’t check the callout cancellation fee. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -73,7 +73,7 @@ export default function CancelBookingButton({ jobId, inProgress = false }: { job
       setMessage(inProgress
         ? "Your booking has been cancelled. Any compensation will be reviewed separately."
         : recordedFee > 0
-          ? `Your booking has been cancelled. R${recordedFee} travel compensation has been recorded for the handyman. Payment collection is handled separately.`
+          ? `Your booking has been cancelled. R${recordedFee} callout cancellation fee has been recorded for the handyman. Payment collection is handled separately.`
           : "Your booking has been cancelled.");
       setStep("done");
       router.refresh();

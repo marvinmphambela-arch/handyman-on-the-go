@@ -311,7 +311,7 @@ export default async function HandymanDashboard({ searchParams }: {
             <div className="review-row"><small>JOB</small><b>{notification.job_title || "Job details unavailable"}</b></div>
             <div className="review-row"><small>SERVICE</small><b>{notification.service_name || "Not recorded"}</b></div>
             <div className="review-row"><small>CUSTOMER'S REASON</small><b>{notification.cancellation_reason || "No reason was recorded."}</b></div>
-            <div className="review-row"><small>CALL-OUT COMPENSATION RECORDED</small><b>{notification.compensation_zar && notification.compensation_zar > 0 ? `R${notification.compensation_zar.toLocaleString("en-ZA")}` : "R0 — none recorded"}</b></div>
+            <div className="review-row"><small>CALLOUT CANCELLATION FEE RECORDED</small><b>{notification.compensation_zar && notification.compensation_zar > 0 ? `R${notification.compensation_zar.toLocaleString("en-ZA")}` : "R0 — none recorded"}</b></div>
           </div>
           <p className="privacy-note">The customer's exact street address is not shown in cancellation notices.</p>
         </article>)}</div>}
