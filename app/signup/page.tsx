@@ -3,7 +3,10 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-export default async function SignupPage() {
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
+  const { role } = await searchParams;
+  const requestedRole = role === "customer" || role === "handyman" ? role : undefined;
+
   let launchCreditOpen = false;
   try {
     const supabase = await createClient();
@@ -13,5 +16,5 @@ export default async function SignupPage() {
     // The signup form can render while promotion status is unavailable.
   }
 
-  return <AuthForm mode="signup" launchCreditOpen={launchCreditOpen} />;
+  return <AuthForm mode="signup" requestedRole={requestedRole} launchCreditOpen={launchCreditOpen} />;
 }
