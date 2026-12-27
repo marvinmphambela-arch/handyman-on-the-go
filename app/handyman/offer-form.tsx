@@ -1,5 +1,7 @@
 "use client";
 
+import { formatOfferDetails, offerDetailsLimit, splitOfferDetails } from "@/lib/offer-details";
+
 import { fairPriceGuidanceEnabled } from "@/lib/fairprice-visibility";
 
 import Link from "next/link";
@@ -23,6 +25,7 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
   const [offer, setOffer] = useState<Offer | null>(null);
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState("");
+  const [extras, setExtras] = useState("");
   const transport = transportServices.includes(service);
   const [vehicleFeatureReady, setVehicleFeatureReady] = useState(false);
   const [needsVehicle, setNeedsVehicle] = useState(false);
@@ -71,7 +74,9 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
       else if (data) {
         setOffer(data as Offer);
         setAmount(String(data.amount_zar));
-        setMessage(data.message ?? "");
+        const details = splitOfferDetails(data.message);
+        setMessage(details.included);
+        setExtras(details.extras);
         setArrival(String(data.estimated_arrival_minutes ?? 60));
       }
       setLoading(false);
@@ -100,12 +105,18 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     if (!Number.isInteger(eta) || eta < 1 || eta > 10080) {
       setError("Enter an arrival estimate between 1 and 10,080 minutes."); setSaving(false); return;
     }
+    const quoteDetails = formatOfferDetails(message, extras);
+    if (quoteDetails.length > offerDetailsLimit) {
+      setError("Shorten your quote details and extras to fit the 500-character limit.");
+      setSaving(false);
+      return;
+    }
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setError("Please sign in again."); setSaving(false); return; }
     const values = {
       amount_zar: price,
-      message: message.trim() || null,
+      message: quoteDetails || null,
       estimated_arrival_minutes: eta,
       ...(transport && vehicleFeatureReady ? {
         transport_loading_included: loadingIncluded === "true",
@@ -163,7 +174,10 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     <input id={`offer-price-${jobId}`} type="number" min="1" step="1" required value={amount} onChange={e => setAmount(e.target.value)} placeholder="e.g. 650" />
     {crewSize > 1 && <p className="form-hint">Quote for the whole job and say how many people you’ll bring and which skills your crew can cover.</p>}
     <label className="field-label" htmlFor={`offer-message-${jobId}`}>What does your quote include? (optional)</label>
-    <textarea id={`offer-message-${jobId}`} rows={3} maxLength={500} value={message} onChange={e => setMessage(e.target.value)} placeholder="Describe the work included and clarify whether materials or call-out charges are included." />
+    <textarea id={`offer-message-${jobId}`} rows={3} maxLength={offerDetailsLimit} value={message} onChange={e => setMessage(e.target.value)} placeholder="List the work, materials or call-out charges included in your price." />
+    <label className="field-label" htmlFor={`offer-extras-${jobId}`}>Extra charges or exclusions (optional)</label>
+    <textarea id={`offer-extras-${jobId}`} rows={2} maxLength={offerDetailsLimit} value={extras} onChange={e => setExtras(e.target.value)} placeholder="List anything the customer may need to pay for separately." />
+    <p className="form-hint">{formatOfferDetails(message, extras).length}/{offerDetailsLimit} characters used across quote details.</p>
     {transport && vehicleFeatureReady && <>
       <label className="field-label" htmlFor={`offer-loading-${jobId}`}>Loading and unloading help</label>
       <select className="choice-select" id={`offer-loading-${jobId}`} required value={loadingIncluded} onChange={event => setLoadingIncluded(event.target.value)}>

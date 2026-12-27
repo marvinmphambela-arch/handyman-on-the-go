@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 import HandymanProfilePhoto from "./handyman-profile-photo";
 import { arrivalLabel } from "@/lib/arrival-label";
+import { splitOfferDetails } from "@/lib/offer-details";
 
 export type CustomerOfferProfile = {
   handyman_name: string | null;
@@ -18,6 +19,7 @@ export default function CustomerOfferCard({ offer, profile, rating, transportJob
   transportJobStatus?: string;
   children?: ReactNode;
 }) {
+  const { included, extras } = splitOfferDetails(offer.message);
   return <article className="review-summary customer-offer">
     <header className="customer-offer-provider">
       <HandymanProfilePhoto key={profile?.photo_path ?? ""} path={profile?.photo_path} preview />
@@ -32,9 +34,13 @@ export default function CustomerOfferCard({ offer, profile, rating, transportJob
       <div><dt>Estimated arrival</dt><dd>{arrivalLabel(offer.estimated_arrival_minutes)}</dd></div>
     </dl>
     <div className="review-row">
-      <small>QUOTE DETAILS</small>
-      <p style={{ whiteSpace: "pre-wrap" }}>{offer.message?.trim() || "No details provided about what’s included."}</p>
+      <small>WHAT’S INCLUDED</small>
+      <p style={{ whiteSpace: "pre-wrap" }}>{included || "No details provided about what’s included."}</p>
     </div>
+    {extras && <div className="review-row">
+      <small>EXTRA CHARGES OR EXCLUSIONS</small>
+      <p style={{ whiteSpace: "pre-wrap" }}>{extras}</p>
+    </div>}
     {transportJobStatus && <TransportOfferVehicle key={`${offer.id}-${transportJobStatus}-${offer.status ?? ""}`}
       offerId={offer.id} revision={JSON.stringify([offer.amount_zar, offer.message, offer.estimated_arrival_minutes])} />}
     {children}
