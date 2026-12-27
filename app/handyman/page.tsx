@@ -24,6 +24,7 @@ import JobPhotoGallery from "@/components/job-photo-gallery";
 import HandymanProfilePhoto from "@/components/handyman-profile-photo";
 
 type DashboardJob = Requirements & {
+  customer_offer_zar?: number | null;
   id: string;
   title: string;
   description: string;
@@ -117,7 +118,7 @@ export default async function HandymanDashboard({ searchParams }: {
   const showLiveBalance = liveBookingPayoutsEnabled();
   const [opportunitiesResult, rejectedOffersResult, bookingsResult, notificationsResult, walletResult, walletTransactionsResult, earningsResult, payoutsResult, carryforwardsResult, earningsSummaryResult, profilePhotoResult, launchCreditResult, liveBalanceResult] = await Promise.all([
     supabase.from("jobs")
-      .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, province, urgency, payment_method, created_at, service_categories(name)")
+      .select("id, title, description, site_type, crew_size, additional_skills, suburb, city, province, urgency, payment_method, customer_offer_zar, created_at, service_categories(name)")
       .eq("status", "open")
       .order("created_at", { ascending: false }),
     supabase.from("job_offers")
@@ -256,7 +257,7 @@ export default async function HandymanDashboard({ searchParams }: {
           {job.photoUrls && job.photoUrls.length > 0 && <JobPhotoGallery photos={job.photoUrls} />}
           <p className="form-hint">{job.suburb ? job.suburb + ", " : ""}{job.city}</p>
           <p className="privacy-note">Customer contact details and exact street address are hidden to protect privacy.</p>
-          <HandymanOfferForm hasProfilePhoto={hasProfilePhoto} jobId={job.id} service={category ?? ""} city={job.city} suburb={job.suburb} urgency={job.urgency} province={job.province} crewSize={job.crew_size} />
+          <HandymanOfferForm proposedPrice={job.customer_offer_zar} hasProfilePhoto={hasProfilePhoto} jobId={job.id} service={category ?? ""} city={job.city} suburb={job.suburb} urgency={job.urgency} province={job.province} crewSize={job.crew_size} />
         </article>;
       })}</div>}
         </>}

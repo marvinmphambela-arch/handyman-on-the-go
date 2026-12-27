@@ -16,11 +16,13 @@ type Offer = {
   status: string;
 };
 
-export default function HandymanOfferForm({ jobId, service, city, suburb, urgency, province, crewSize, hasProfilePhoto }: {
+export default function HandymanOfferForm({ jobId, service, city, suburb, urgency, province, crewSize, hasProfilePhoto, proposedPrice }: {
+  proposedPrice?: number | null;
   hasProfilePhoto: boolean | null;
   jobId: string; service: string; city: string; suburb: string | null; urgency: string; province: string | null; crewSize: number;
 }) {
   const [offer, setOffer] = useState<Offer | null>(null);
+  const [customerCounter, setCustomerCounter] = useState<number | null>(null);
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState("");
   const transport = transportServices.includes(service);
@@ -84,6 +86,23 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     if (hasProfilePhoto) setPhotoRequiredByServer(false);
   }, [hasProfilePhoto]);
 
+  const offerId = offer?.id;
+  useEffect(() => {
+    if (!offerId) return;
+    const supabase = createClient();
+    let active = true;
+    async function refreshCounter() {
+      const { data, error } = await supabase.from("job_offer_customer_counters")
+        .select("amount_zar").eq("offer_id", offerId).maybeSingle();
+      if (active && !error) setCustomerCounter(data?.amount_zar ?? null);
+    }
+    void refreshCounter();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refreshCounter();
+    }, 15000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [offerId]);
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (needsPhoto || needsVehicle) return;
@@ -133,6 +152,7 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
           : "The offer was not saved. Please refresh and try again.");
     } else {
       setOffer(result.data as Offer);
+      setCustomerCounter(null);
       setNotice(offer?.status === "rejected" ? "Your revised offer has been resubmitted to the customer." : offer ? "Your pending offer has been updated." : "Your offer has been sent to the customer.");
     }
     setSaving(false);
@@ -159,6 +179,12 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     {pendingCommission > 0 && <p className="form-error" role="alert">You have R{pendingCommission.toLocaleString("en-ZA")} in outstanding commission. Top up your Access Wallet to settle it before submitting another offer.</p>}
     {walletBalance < 10 && pendingCommission === 0 && <p className="form-error" role="alert">Your Access Wallet is below R10. Top up your wallet in the Earnings tab before submitting an offer.</p>}
     {fairPriceGuidanceEnabled && <FairPriceGuidance service={service} city={city} suburb={suburb} urgency={urgency} province={province} />}
+    {proposedPrice != null && proposedPrice > 0 && <p>Customer’s proposed job price: <strong>R{proposedPrice.toLocaleString("en-ZA")}</strong></p>}
+    {customerCounter != null && <p>Customer’s latest counteroffer: <strong>R{customerCounter.toLocaleString("en-ZA")}</strong></p>}
+    {(customerCounter != null || (proposedPrice != null && proposedPrice > 0)) &&
+      <button type="button" className="btn btn-outline-dark" onClick={() => setAmount(String(customerCounter ?? proposedPrice))}>
+        Use {customerCounter != null ? "counteroffer" : "proposed price"}
+      </button>}
     <label className="field-label" htmlFor={`offer-price-${jobId}`}>Your price (R)</label>
     <input id={`offer-price-${jobId}`} type="number" min="1" step="1" required value={amount} onChange={e => setAmount(e.target.value)} placeholder="e.g. 650" />
     {crewSize > 1 && <p className="form-hint">Quote for the whole job and say how many people you’ll bring and which skills your crew can cover.</p>}

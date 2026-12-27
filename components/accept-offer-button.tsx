@@ -4,20 +4,23 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-export default function AcceptOfferButton({ offerId, disabled = false }: { offerId: string; disabled?: boolean }) {
+export default function AcceptOfferButton({ offerId, disabled = false, amountZar }: { offerId: string; disabled?: boolean; amountZar?: number }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const router = useRouter();
 
   async function acceptOffer() {
     if (busy || disabled) return;
-    const confirmed = window.confirm("Accept this handyman's offer? Other offers for this job will be declined.");
+    const price = amountZar == null ? "" : ` for R${amountZar.toLocaleString("en-ZA")}`;
+    const confirmed = window.confirm(`Accept this handyman's offer${price}? Other offers for this job will be declined.`);
     if (!confirmed) return;
 
     setBusy(true);
     setMessage("");
     const supabase = createClient();
-    const { error } = await supabase.rpc("accept_handyman_offer", { p_offer_id: offerId });
+    const { error } = amountZar == null
+      ? await supabase.rpc("accept_handyman_offer", { p_offer_id: offerId })
+      : await supabase.rpc("accept_handyman_offer_at_price", { p_offer_id: offerId, p_expected_amount_zar: amountZar });
     setBusy(false);
 
     if (error) {

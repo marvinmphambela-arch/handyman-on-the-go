@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import RealtimeRefresh from "@/components/realtime-refresh";
 import CancelOpenRequestButton from "@/components/cancel-open-request-button";
 import AcceptOfferButton from "@/components/accept-offer-button";
+import CustomerCounterOffer from "@/components/customer-counter-offer";
 import DeclineOfferButton from "@/components/decline-offer-button";
 import StartWorkButton from "@/components/start-work-button";
 import CancelBookingButton from "@/components/cancel-booking-button";
@@ -48,6 +49,7 @@ type Job = Requirements & {
   replacement_handyman_decision: string;
   created_at: string;
   service_categories: { name: string } | { name: string }[] | null;
+  customer_offer_zar: number | null;
   job_offers: Offer[];
 };
 
@@ -75,7 +77,7 @@ export default async function AccountPage() {
 
   const { data, error } = await supabase
     .from("jobs")
-    .select("id, title, description, customer_business_id, site_type, crew_size, additional_skills, suburb, city, urgency, status, payment_method, safety_review_pending, handyman_en_route_at, handyman_arrived_at, cancellation_reason, cancellation_compensation_zar, replacement_handyman_decision, created_at, service_categories(name), job_offers(id, amount_zar, message, estimated_arrival_minutes, status, created_at)")
+    .select("id, title, description, customer_business_id, site_type, crew_size, additional_skills, suburb, city, urgency, status, payment_method, safety_review_pending, handyman_en_route_at, handyman_arrived_at, cancellation_reason, cancellation_compensation_zar, replacement_handyman_decision, created_at, customer_offer_zar, service_categories(name), job_offers(id, amount_zar, message, estimated_arrival_minutes, status, created_at)")
     .eq("customer_id", user.id)
     .order("created_at", { ascending: false });
 
@@ -96,15 +98,18 @@ export default async function AccountPage() {
   const jobsWithOffers = jobs.filter(job => job.job_offers?.length).map(job => job.id);
   const offerIds = jobs.flatMap(job => (job.job_offers ?? []).map(offer => offer.id));
   const confirmedJobIds = jobs.filter(job => job.status === "confirmed").map(job => job.id);
-  const [{ data: offerProfiles }, { data: bookingAddresses, error: bookingAddressError }, { data: summaries }] = await Promise.all([
+  const [{ data: offerProfiles }, { data: bookingAddresses, error: bookingAddressError }, { data: summaries }, { data: counters }] = await Promise.all([
     jobsWithOffers.length
       ? supabase.rpc("get_customer_offer_details", { p_job_ids: jobsWithOffers })
       : { data: [] },
     confirmedJobIds.length
       ? supabase.rpc("get_private_job_details", { p_job_ids: confirmedJobIds })
       : { data: [], error: null },
-    offerIds.length ? supabase.rpc("get_offer_review_summaries", { p_offer_ids: offerIds }) : { data: [] }
+    offerIds.length ? supabase.rpc("get_offer_review_summaries", { p_offer_ids: offerIds }) : { data: [] },
+    offerIds.length ? supabase.from("job_offer_customer_counters").select("offer_id, amount_zar").in("offer_id", offerIds) : { data: [] }
   ]);
+  const counterByOffer = new Map(((counters ?? []) as { offer_id: string; amount_zar: number }[])
+    .map(counter => [counter.offer_id, counter.amount_zar] as const));
   const addressByJob = new Map(
     ((bookingAddresses ?? []) as { job_id: string; street_address: string | null; private_site_notes: string | null }[]).map(row => [row.job_id, row] as const)
   );
@@ -172,13 +177,14 @@ export default async function AccountPage() {
                   <summary>{job.safety_review_pending ? "View booking details" : "View job details and actions"}</summary>
                   <div className="customer-job-detail-content">
                     <p>{job.description}</p>
+                    {typeof job.customer_offer_zar === "number" && job.customer_offer_zar > 0 && <p>Your proposed price: <strong>R{job.customer_offer_zar.toLocaleString("en-ZA")}</strong></p>}
                     <div className="section-heading"><div><h3>{acceptedOffer ? "Selected offer" : `Compare offers (${visibleOffers.length})`}</h3></div></div>
                     {visibleOffers.length === 0 ? <p className="privacy-note">No offers yet. New offers will appear here when handymen respond.</p> :
                       <div className="job-list">{visibleOffers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={profilesByOffer.get(offer.id)} rating={ratingsByOffer.get(offer.id)}
                         transportJobStatus={transportServices.includes(category ?? "") ? job.status : undefined}>
                         <div className="review-row"><small>OFFER STATUS</small><b className="capitalize">{offer.status}</b></div>
                         {offer.status === "accepted" && !job.safety_review_pending && <p className="success-note">This offer is accepted. Your booking is confirmed.</p>}
-                        {canChoose && (offer.status === "pending" || offer.status === "countered") && <div className="offer-decision-actions"><AcceptOfferButton offerId={offer.id} /><DeclineOfferButton offerId={offer.id} /></div>}
+                        {canChoose && (offer.status === "pending" || offer.status === "countered") && <div className="offer-decision-actions"><AcceptOfferButton offerId={offer.id} amountZar={offer.amount_zar} /><DeclineOfferButton offerId={offer.id} /><CustomerCounterOffer key={`${offer.id}-${offer.amount_zar}`} offerId={offer.id} offerAmount={offer.amount_zar} currentCounter={counterByOffer.get(offer.id)} /></div>}
                       </CustomerOfferCard>)}</div>}
                     <div className="button-row customer-job-actions">
                       {canChoose && <CancelOpenRequestButton jobId={job.id} />}

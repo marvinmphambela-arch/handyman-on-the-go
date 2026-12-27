@@ -64,6 +64,7 @@ ${description.trim()}`
   const bookingNotes = [privateDropOff, privateSiteNotes.trim()].filter(Boolean).join("\n\n");
   const descriptionLimit = smallMove ? 1100 : 1200;
   const [urgency, setUrgency] = useState("standard");
+  const [proposedPrice, setProposedPrice] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"platform" | "direct_eft">("platform");
   const [suburb, setSuburb] = useState("");
   const [city, setCity] = useState("Johannesburg");
@@ -274,6 +275,11 @@ ${description.trim()}`
   }
 
   async function submitRequest() {
+    const price = proposedPrice.trim() ? Number(proposedPrice) : null;
+    if (price !== null && (!Number.isInteger(price) || price < 1 || price > 2147483647)) {
+      setError("Enter a positive whole-rand proposed price, or leave it blank.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -314,6 +320,7 @@ ${description.trim()}`
         longitude: jobLongitude,
         urgency,
         payment_method: paymentMethod,
+        customer_offer_zar: price,
       }).select("id").single();
       if (insertError || !job) {
         setError(insertError?.message.includes("row-level security")
@@ -532,6 +539,12 @@ ${description.trim()}`
           <JobRequirements job={serviceDetails} />
           {businessId && <p className="form-hint">Booking for <strong>{business?.name}</strong></p>}
           {bookingNotes && <div className="review-row"><small>PRIVATE BOOKING DETAILS</small><p style={{ whiteSpace: "pre-wrap" }}>{bookingNotes}</p></div>}
+          <div className="review-row">
+            <label className="field-label" htmlFor="proposed-price">Your proposed price (R, optional)</label>
+            <input id="proposed-price" type="number" min="1" max="2147483647" step="1"
+              value={proposedPrice} onChange={event => setProposedPrice(event.target.value)} />
+            <p className="form-hint">Handymen can quote at your price or suggest a different one. You choose which quote to accept.</p>
+          </div>
           <div className="payment-choice">
             <h3>How would you like to pay?</h3>
             <p className="form-hint">Choose your payment method now. Handymen will see your choice before they make an offer.</p>
