@@ -1228,3 +1228,21 @@ a.support-safety-badge:hover {
 .service-card-photo small { max-width: 75%; color: #fff5e6; font-size: 13px; }
 .service-card-photo .service-arrow { color: #fff5e6; filter: drop-shadow(0 1px 3px #0b1d30); }
 .service-card-photo:focus-visible { outline: 3px solid #a84f0c; outline-offset: 3px; }
+
+.account-auth-form > button[type="submit"] { margin-top: 24px; }
+.profile-photo-settings { margin-top: 24px; }
+.profile-photo-settings .profile-photo-upload { margin-bottom: 16px; max-width: 100%; }
+.hgo-policies h2 { font-size: clamp(1.4rem, 4vw, 1.75rem); font-weight: 750; margin-bottom: 12px; }
+.hgo-policies h3 { font-size: 1.125rem; font-weight: 700; margin-top: 20px; }
+.hgo-policies section[id] { scroll-margin-top: 24px; }
+.hgo-policies a:not(.back-link), .profile-photo-settings .form-hint a { text-decoration: underline; text-underline-offset: 3px; }
+.policy-contents li + li { margin-top: 8px; }
+
+@media (max-width: 600px) {
+  .progress-step { flex-direction: column; justify-content: flex-start; text-align: center; }
+  .progress-step:not(:last-child)::after { left: calc(50% + 20px); width: calc(100% - 40px); }
+}
+
+.hero-buttons { flex-wrap: wrap; }
+.hero-buttons .hero-handyman-link { border-color: #ffffff85; }
+.hero-buttons .hero-handyman-link:focus-visible { outline: 3px solid #ff9b42; outline-offset: 3px; }

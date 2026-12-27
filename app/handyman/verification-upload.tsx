@@ -111,7 +111,7 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
       .verification-capture-card{border:1px solid #dce4ef;border-radius:16px;padding:20px;margin:20px 0;background:#f8fafc}
       .verification-capture-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
       .verification-capture-heading h3{margin:4px 0 8px}.verification-capture-heading>span{font-size:28px;color:#174a83}
-      .verification-capture-card>p{margin:8px 0 14px}.verification-capture-card .btn{margin-bottom:14px}
+      .verification-capture-card>p{margin:8px 0 14px}.verification-capture-card .btn{margin-bottom:20px}
       .verification-capture-card input{display:block;width:100%;max-width:100%}
     `}</style>
   </>;

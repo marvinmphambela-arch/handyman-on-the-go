@@ -43,12 +43,13 @@ export default async function HelpAndPoliciesPage() {
         <Link href="/" className="back-link">Handyman on the Go home</Link>
       </div>
     </header>
-    <div className="container request-shell">
+    <div className="container request-shell hgo-policies">
       <div className="request-heading">
         <h1>Help &amp; Policies</h1>
         <p>Information for customers and service providers using Handyman on the Go.</p>
       </div>
-      <nav className="request-card" aria-label="On this page">
+      <nav className="request-card policy-contents" aria-labelledby="policy-contents-heading">
+        <h2 id="policy-contents-heading">On this page</h2>
         <ul>{sections.map(([id, title]) => <li key={id}><a href={`#${id}`}>{title}</a></li>)}</ul>
       </nav>
       <section className="request-card" id="terms">

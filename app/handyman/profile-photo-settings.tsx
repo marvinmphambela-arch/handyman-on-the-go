@@ -62,7 +62,7 @@ export default function ProfilePhotoSettings(props: { handymanId: string } | { c
     }
   }
 
-  return <section className="request-card">
+  return <section className="request-card profile-photo-settings">
     <h3>{customer ? "Profile photo (optional)" : "Profile photo"}</h3>
     <p className="form-hint">{customer ? "Take or upload a clear photo of your face. Only your selected handyman can see it during an active booking. You can change or remove it anytime." : "Take or upload a clear photo of your face before you send offers. Customers can see it on your offers and confirmed bookings."}</p>
     <HandymanProfilePhoto key={revision} path={path} customer={customer} onPhotoLoaded={setHasPhoto} />
@@ -70,7 +70,7 @@ export default function ProfilePhotoSettings(props: { handymanId: string } | { c
     {customer && hasPhoto && <div className="button-row"><button type="button" className="btn btn-outline-dark" disabled={busy} onClick={() => void save(true)}>Remove profile photo</button></div>}
     {hasPhoto !== null && (customer || !hasPhoto) && <>
       <label className="field-label" htmlFor="handyman-profile-photo">Choose a photo</label>
-      <input id="handyman-profile-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
+      <input className="profile-photo-upload" id="handyman-profile-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
         onChange={event => {
           const file = event.target.files?.[0];
           event.target.value = "";
