@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import Link from "next/link";
 import "./globals.css";
 import StartupLogo from "./startup-logo";
 import styles from "./loading.module.css";
@@ -42,6 +43,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <StartupLogo />
         </div>
         {children}
+        <footer className="site-policy-footer">
+          <div className="container"><Link href="/help-and-policies">Help &amp; Policies</Link></div>
+        </footer>
       </body>
     </html>
   );
