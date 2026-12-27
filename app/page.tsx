@@ -29,7 +29,7 @@ export default function Home() {
         <div className="eyebrow"><span className="eyebrow-dot"/> THE SMARTER WAY TO GET IT DONE</div>
         <h1>Your place.<br/><em>Your people.</em><br/>Your choice.</h1>
         <p className="hero-text">From the little fixes to the big to-dos, meet local service pros and choose the offer that works for you.</p>
-        <div className="hero-buttons"><a className="btn btn-orange" href="/signup">Find a handyman <ArrowRight size={18}/></a><a className="btn btn-outline" href="#handymen">I’m a handyman</a></div>
+        <div className="hero-buttons"><a className="btn btn-orange" href="/signup?role=customer">Find a handyman <ArrowRight size={18}/></a><a className="btn btn-outline" href="/signup?role=handyman">I’m a handyman</a></div>
         <div className="hero-install"><InstallHgo className="btn hero-install-button" showIcon /></div>
         <div className="hero-assurance"><span className="assurance-icon"><ShieldCheck size={19}/></span><span><b>Good work starts with a good choice.</b><small>Compare offers. Choose with confidence.</small></span></div>
       </div>
@@ -61,9 +61,9 @@ export default function Home() {
 
     <section className="section" id="how"><div className="container"><div className="eyebrow">SIMPLE FROM THE START</div><h2>From “I need a hand”<br/><em>to “job well done”.</em></h2><div className="step-grid">{[["Describe the job","Tell us what needs fixing, add photos and share your location."],(fairPriceGuidanceEnabled ? ["Check labour pricing","See FairPrice guidance where it’s available for your service and location."] : ["Receive offers","Nearby handymen can respond with a price and an estimated arrival time."]),["Compare & choose","Review offers, ratings and estimated arrival times."],["Get it sorted","Confirm your booking and follow progress through completion."]].map(([t,d], index)=><div key={t}><span>{String(index + 1).padStart(2, "0")}</span><b>{t}</b><p>{d}</p></div>)}</div></div></section>
 
-    <section className="partner-cta" id="handymen"><div className="container partner-inner"><div><div className="eyebrow">GOOD HANDS. MORE OPPORTUNITY.</div><h2>Your skills deserve<br/>to be in demand.</h2><p>For independent handymen and service professionals ready to connect with customers and grow their work.</p></div><a className="btn btn-light" href="/signup">Join the community <ArrowRight size={17}/></a></div></section>
+    <section className="partner-cta" id="handymen"><div className="container partner-inner"><div><div className="eyebrow">GOOD HANDS. MORE OPPORTUNITY.</div><h2>Your skills deserve<br/>to be in demand.</h2><p>For independent handymen and service professionals ready to connect with customers and grow their work.</p></div><a className="btn btn-light" href="/signup?role=handyman">Join as a handyman <ArrowRight size={17}/></a></div></section>
 
-    <section className="bottom-cta"><div className="container cta-inner"><div><div className="eyebrow">YOUR PLACE. YOUR PEOPLE. YOUR CHOICE.</div><h2>Let’s get that job<br/>off your list.</h2><p>Post a job and compare offers from local handymen in Gauteng.</p></div><a className="btn btn-orange" href="/signup">Get started <ArrowRight size={17}/></a></div></section>
+    <section className="bottom-cta"><div className="container cta-inner"><div><div className="eyebrow">YOUR PLACE. YOUR PEOPLE. YOUR CHOICE.</div><h2>Let’s get that job<br/>off your list.</h2><p>Post a job and compare offers from local handymen in Gauteng.</p></div><a className="btn btn-orange" href="/signup?role=customer">Get started <ArrowRight size={17}/></a></div></section>
     <footer><div className="container footer-inner"><a className="brand footer-brand" href="/"><BrandMark small/><span className="brand-name">Handyman <span className="brand-accent">on the Go</span><sup>™</sup></span></a><span>Your Home. Your Choice. Your Handyman.</span><a href="/help-and-policies">Help &amp; Policies</a><small>Built for South Africa.</small></div></footer>
   </main>;
 }

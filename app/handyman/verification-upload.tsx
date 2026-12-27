@@ -95,7 +95,7 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
         <p className="form-hint">{selfie ? "Selected: " + selfie.name : "Use a recent, clear photo showing your face. Maximum 10 MB."}</p>
       </section>
 
-      <p className="form-hint">Your files are stored privately for identity review by authorised HGO administrators. For questions about retention or deletion, <Link href="/support">contact HGO Support</Link>.</p>
+      <p className="form-hint">Your files are stored privately for identity review by authorised HGO administrators. See the <Link href="/help-and-policies#privacy">Privacy Policy</Link> for access and deletion requests.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       {message && <p className="privacy-note" role="status">{message}</p>}
       <button className="btn btn-orange" type="submit" disabled={busy}>{busy ? "Submitting securely..." : "Submit verification"}</button>
@@ -111,7 +111,7 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
       .verification-capture-card{border:1px solid #dce4ef;border-radius:16px;padding:20px;margin:20px 0;background:#f8fafc}
       .verification-capture-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
       .verification-capture-heading h3{margin:4px 0 8px}.verification-capture-heading>span{font-size:28px;color:#174a83}
-      .verification-capture-card>p{margin:8px 0 14px}.verification-capture-card .btn{margin-bottom:14px}
+      .verification-capture-card>p{margin:8px 0 14px}.verification-capture-card .btn{margin-bottom:20px}
       .verification-capture-card input{display:block;width:100%;max-width:100%}
     `}</style>
   </>;
