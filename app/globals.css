@@ -1242,3 +1242,7 @@ a.support-safety-badge:hover {
   .progress-step { flex-direction: column; justify-content: flex-start; text-align: center; }
   .progress-step:not(:last-child)::after { left: calc(50% + 20px); width: calc(100% - 40px); }
 }
+
+.hero-buttons { flex-wrap: wrap; }
+.hero-buttons .hero-handyman-link { border-color: #ffffff85; }
+.hero-buttons .hero-handyman-link:focus-visible { outline: 3px solid #ff9b42; outline-offset: 3px; }
