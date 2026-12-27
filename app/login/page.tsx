@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import SignedInAccount from "./signed-in-account";
 import { createClient } from "@/lib/supabase/server";
 import AuthForm from "./auth-form";
 
@@ -12,16 +12,16 @@ export default async function LoginPage({ searchParams }: {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
+      let destination = "/account";
       if (typeof supportCase === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(supportCase)) {
-        redirect(`/support?case=${supportCase}`);
-      }
-      if (requestedRole) {
+        destination = `/support?case=${supportCase}`;
+      } else if (requestedRole) {
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
         if (profile?.role === requestedRole) {
-          redirect(requestedRole === "customer" ? "/request" : "/handyman/verification");
+          destination = requestedRole === "customer" ? "/request" : "/handyman/verification";
         }
       }
-      redirect("/account");
+      return <SignedInAccount email={user.email} destination={destination} />;
     }
   }
 
