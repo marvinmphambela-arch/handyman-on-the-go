@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type Role = "customer" | "handyman";
@@ -22,7 +21,6 @@ function isValidSouthAfricanPhone(value: string) {
 }
 
 export default function AuthForm({ mode, requestedRole, launchCreditOpen = false }: { mode: Mode; requestedRole?: Role; launchCreditOpen?: boolean }) {
-  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [selectedRole, setRole] = useState<Role>("customer");
@@ -75,7 +73,7 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
           setError("An account with this email address already exists. Please sign in instead.");
           return;
         }
-        if (data.session) router.replace(requestedRole ? roleDestination[requestedRole] : "/account");
+        if (data.session) window.location.replace(requestedRole ? roleDestination[requestedRole] : "/account");
         else setMessage("Account created. Check your email for a confirmation link before signing in.");
       } else {
         const { data, error: authError } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
@@ -89,8 +87,7 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
           const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
           if (profile?.role === requestedRole) destination = roleDestination[requestedRole];
         }
-        router.replace(destination);
-        router.refresh();
+        window.location.replace(destination);
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong. Please try again.");
@@ -123,7 +120,6 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
         <button className="btn btn-orange" type="submit" disabled={busy}>{busy ? "Please wait..." : mode === "signup" ? "Create account" : "Sign in"}</button>
         {mode === "login" && <p className="form-hint"><Link href="/forgot-password">Forgot password?</Link> · <Link href="/support">Get help signing in</Link></p>}
         <p className="form-hint">{mode === "signup" ? "Already registered? " : "New to Handyman On The Go? "}<Link href={`${mode === "signup" ? "/login" : "/signup"}${roleQuery}`}>{mode === "signup" ? "Sign in" : "Create an account"}</Link></p>
-        <p className="form-hint"><Link href="/help-and-policies">Help &amp; Policies</Link></p>
       </form>
     </div></main>;
 }
