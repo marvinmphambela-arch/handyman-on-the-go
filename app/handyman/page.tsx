@@ -347,7 +347,7 @@ export default async function HandymanDashboard({ searchParams }: {
   <section className="request-card earnings-balance-card"><small>PAID OUT</small><h3>R{paidEarnings.toLocaleString("en-ZA")}</h3></section>
   <section className="request-card earnings-balance-card"><small>ACCESS WALLET</small><h3>R{accessWalletBalance.toLocaleString("en-ZA")}</h3></section>
   <section className="request-card earnings-balance-card"><small>DIRECT PAYMENT EARNINGS</small><h3>R{directEftEarnings.toLocaleString("en-ZA")}</h3></section>
-  <section className="request-card earnings-balance-card"><small>OUTSTANDING COMMISSION</small><h3>R{outstandingCommission.toLocaleString("en-ZA")}</h3></section>
+  <section className="request-card earnings-balance-card"><small>OUTSTANDING SERVICE FEE</small><h3>R{outstandingCommission.toLocaleString("en-ZA")}</h3></section>
 </div>
 
 <InstantWithdrawal availableAmount={instantEligibleEarnings} />
@@ -359,14 +359,14 @@ export default async function HandymanDashboard({ searchParams }: {
     {launchCredit && (
       <p className="privacy-note">
         {launchCredit.granted_at
-          ? `R${100 - launchCredit.spent_zar} of your R100 sign-up credit remains for job commission.`
+          ? `R${100 - launchCredit.spent_zar} of your R100 sign-up credit remains for service fees on jobs.`
           : "Your R100 sign-up credit is reserved. It will be added once HGO approves your identity verification."}
       </p>
     )}
     <AccessWalletTopup />
   </section>
   {walletTransactions.length === 0 ? <p className="privacy-note">No wallet transactions yet.</p> : walletTransactions.map(item => <div className="earnings-compact-row" key={item.id}>
-    <span>{item.description || item.transaction_type.replaceAll("_", " ")}</span>
+    <span>{(item.description || item.transaction_type.replaceAll("_", " ")).replace(/\bcommission\b/gi, "service fee")}</span>
     <b>{item.direction === "credit" ? "+" : "−"}R{item.amount_zar.toLocaleString("en-ZA")}</b>
     <small>{new Date(item.created_at).toLocaleString("en-ZA", { dateStyle:"medium", timeStyle:"short" })} · <span className="capitalize">{item.status}</span></small>
   </div>)}
