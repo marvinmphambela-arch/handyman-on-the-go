@@ -2,9 +2,9 @@ export const pageSize = 50;
 export const exportLimit = 10000;
 
 export const labels = {
-  platform_commission: "Commission withheld from platform earnings",
-  wallet_commission: "Commission collected through Access Wallet",
-  promotional_commission: "Promotional credit used for commission",
+  platform_commission: "Service fees withheld from platform earnings",
+  wallet_commission: "Service fees collected through Access Wallet",
+  promotional_commission: "Promotional credit used for service fees",
   instant_withdrawal_fee: "Instant withdrawal fees",
   customer_payment: "Verified customer payments",
   payment_needs_review: "Payment exceptions"

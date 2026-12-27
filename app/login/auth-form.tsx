@@ -75,7 +75,7 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
           setError("An account with this email address already exists. Please sign in instead.");
           return;
         }
-        if (data.session) router.push(requestedRole ? roleDestination[requestedRole] : "/account");
+        if (data.session) router.replace(requestedRole ? roleDestination[requestedRole] : "/account");
         else setMessage("Account created. Check your email for a confirmation link before signing in.");
       } else {
         const { data, error: authError } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
@@ -89,7 +89,7 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
           const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
           if (profile?.role === requestedRole) destination = roleDestination[requestedRole];
         }
-        router.push(destination);
+        router.replace(destination);
         router.refresh();
       }
     } catch (caught) {
@@ -108,7 +108,7 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
         {mode === "signup" && requestedRole !== "customer" && launchCreditOpen && (
           <p className="privacy-note">
             The first 500 new handymen to sign up and confirm their email get R100 in Access Wallet credit
-            after HGO verifies their identity. Use the credit towards HGO commission on completed jobs.
+            after HGO verifies their identity. Use the credit towards HGO service fees on completed jobs.
           </p>
         )}
         <label className="field-label" htmlFor="email">Email address</label><input id="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} />
