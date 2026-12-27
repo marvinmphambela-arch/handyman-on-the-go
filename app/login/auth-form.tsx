@@ -108,7 +108,7 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
         {mode === "signup" && requestedRole !== "customer" && launchCreditOpen && (
           <p className="privacy-note">
             The first 500 new handymen to sign up and confirm their email get R100 in Access Wallet credit
-            after HGO verifies their identity. Use the credit towards HGO commission on completed jobs.
+            after HGO verifies their identity. Use the credit towards HGO service fees on completed jobs.
           </p>
         )}
         <label className="field-label" htmlFor="email">Email address</label><input id="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} />

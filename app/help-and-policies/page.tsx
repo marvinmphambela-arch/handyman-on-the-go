@@ -33,9 +33,9 @@ async function getCommissionPercent() {
 
 export default async function HelpAndPoliciesPage() {
   const commissionPercent = await getCommissionPercent();
-  const commission = commissionPercent === null
-    ? "a commission on the accepted labour amount"
-    : `a commission of ${commissionPercent}% of the accepted labour amount`;
+  const serviceFee = commissionPercent === null
+    ? "a service fee on the accepted labour amount"
+    : `a service fee of ${commissionPercent}% of the accepted labour amount`;
 
   return <main className="request-page">
     <header className="request-nav">
@@ -61,7 +61,7 @@ export default async function HelpAndPoliciesPage() {
       <section className="request-card" id="pricing">
         <h2>Pricing structure</h2>
         <p>Independent providers set their own quotes in South African rand. Compare the offers you receive and review the quoted price and what it covers before booking. Where available, FairPrice provides a guide to labour costs for the service and area. The accepted offer sets the agreed price.</p>
-        <p>HGO charges providers {commission}. Providers use the Access Wallet for applicable commission and can see their balance and transactions in Earnings.</p>
+        <p>HGO charges providers {serviceFee}. Providers use the Access Wallet for applicable service fees and can see their balance and transactions in Earnings.</p>
       </section>
       <section className="request-card" id="payments">
         <h2>Payment process</h2>

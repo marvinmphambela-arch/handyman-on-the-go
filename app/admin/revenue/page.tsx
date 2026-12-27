@@ -81,9 +81,9 @@ export default async function AdminRevenue({ searchParams }: { searchParams: Pro
               <div key={kind}><dt>{label}</dt><dd>{money.format(amount)}</dd></div>
             );
           })}
-          <div><dt>Outstanding commission · current balance</dt><dd>{money.format(report.outstanding_commission)}</dd></div>
+          <div><dt>Outstanding service fees · current balance</dt><dd>{money.format(report.outstanding_commission)}</dd></div>
         </dl>
-        <p>Gross revenue includes collected commission and successful instant withdrawal fees. Payment exceptions cover payments flagged for refund or recorded as duplicates. Confirmed refunds, chargebacks and Paystack processing costs are unavailable in this report.</p>
+        <p>Gross revenue includes collected service fees and successful instant withdrawal fees. Payment exceptions cover payments flagged for refund or recorded as duplicates. Confirmed refunds, chargebacks and Paystack processing costs are unavailable in this report.</p>
         <h2>Transaction details</h2>
         {report.entries.length === 0 ? <p>{totals.entry_count ? "No entries on this page." : "No entries in this period."}</p> :
           <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Revenue transactions">
