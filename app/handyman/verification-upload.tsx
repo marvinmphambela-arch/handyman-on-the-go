@@ -66,8 +66,8 @@ export default function VerificationUpload({ handymanId, existingStatus }: { han
   }
 
   if (alreadySubmitted) {
-    const label = existingStatus === "approved" ? "Your verification is approved." : existingStatus === "rejected" ? "Your previous submission was not approved. Please contact support for next steps." : "Your verification is under review.";
-    return <section className="request-card"><div className="eyebrow">IDENTITY VERIFICATION</div><h2>Verification submission</h2><p>{label}</p><p className="form-hint">Your identity document and selfie are stored in private storage. Only authorised administrators can access them. See the <Link href="/policies#privacy">Privacy Policy</Link>.</p></section>;
+    const label = existingStatus === "approved" ? "Your verification is approved." : existingStatus === "rejected" ? "Your previous submission was not approved." : "Your verification is under review.";
+    return <section className="request-card"><div className="eyebrow">IDENTITY VERIFICATION</div><h2>Verification submission</h2><p>{label}</p>{existingStatus === "rejected" && <p>You can <Link href="/support">ask HGO Support to review the decision</Link> within 30 days of receiving it.</p>}<p className="form-hint">Your identity document and selfie are stored in private storage. Only authorised administrators can access them. See the <Link href="/policies#privacy">Privacy Policy</Link>.</p></section>;
   }
 
   const cameraTitle = captureKind === "selfie" ? "Take your verification selfie" : "Photograph your ID";

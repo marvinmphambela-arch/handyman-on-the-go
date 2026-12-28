@@ -102,7 +102,13 @@ export default async function PoliciesPage() {
         <p>HGO uses service providers outside South Africa to host the platform. Where personal information is transferred outside South Africa, POPIA requires safeguards for the transfer. Contact HGO Support to ask where your information is processed or what protections apply. We can check with our service providers for more detail when needed.</p>
 
         <h3>Retention and your requests</h3>
-        <p>How long HGO keeps information depends on what it is used for, any open booking, dispute or safety concern, and any applicable legal or recordkeeping requirements. Customers can remove a profile photo from their account. Handymen can contact HGO Support to request a change or removal.</p>
+        <p>How long HGO keeps information depends on what it is used for, any open booking, dispute or safety concern, and any applicable legal or recordkeeping requirements.</p>
+        <ul>
+          <li><strong>Verification files.</strong> HGO removes identity documents and verification selfies from active storage within 30 days of telling you the verification decision. If verification is declined, you can appeal within 30 days of receiving the decision. If you appeal, HGO removes the files within 30 days after the appeal closes.</li>
+          <li><strong>Verification outcome.</strong> HGO keeps the outcome and decision date while your account is active and removes that record within 30 days of account closure.</li>
+          <li><strong>Profile photos.</strong> Customers can remove their profile photo in their account. Handymen can ask HGO Support to change or remove theirs. HGO aims to remove your photo from active storage within 30 days of account closure or approval of a deletion request.</li>
+        </ul>
+        <p>HGO may keep relevant information longer where needed for an investigation, an active dispute or a legal obligation. HGO reviews these cases and removes the information when there is no longer a lawful reason to keep it.</p>
         <p>To ask how long we hold your information, request access, correction or deletion, or ask us to review a verification decision, email <a href="mailto:support@handymanonthego.co.za">HGO Support</a>. Include the email address linked to your HGO account and describe your request.</p>
         <p>You may also lodge a complaint with South Africa’s <a href="https://inforegulator.org.za/complaints/">Information Regulator</a> about how HGO handles your personal information.</p>
       </section>
