@@ -304,8 +304,8 @@ export default async function HandymanDashboard({ searchParams }: {
       </section>
         </>}
         cancellations={<>
-<div className="section-heading" id="cancellations"><div><div className="eyebrow">CANCELLATIONS</div><h2>Notifications ({notifications.length})</h2></div></div>
-      {notifications.length === 0 ? <section className="request-card"><p className="privacy-note">No notifications yet. Important booking changes will appear here.</p></section> :
+<div className="section-heading" id="cancellations"><h2>Cancellation updates ({notifications.length})</h2></div>
+      {notifications.length === 0 ? <section className="request-card"><p className="privacy-note">No cancellation updates yet. They’ll appear here when a booking is cancelled.</p></section> :
         <div className="job-list">{notifications.map(notification => <article className="request-card" key={notification.id}>
           <div className="eyebrow">{new Date(notification.created_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}</div>
           <h3>{notification.title}</h3><p>{notification.message}</p>
@@ -327,13 +327,13 @@ export default async function HandymanDashboard({ searchParams }: {
     <div><small>PLATFORM</small><b>R{Number(earningsSummary.week_platform_zar ?? 0).toLocaleString("en-ZA")}</b></div>
     <div><small>DIRECT</small><b>R{Number(earningsSummary.week_direct_zar ?? 0).toLocaleString("en-ZA")}</b></div>
   </div>
-  <div className="earnings-chart">
+  {weeklyDaily.some(day => Number(day.total_zar || 0) !== 0) ? <div className="earnings-chart">
     {weeklyDaily.map((day, index) => <div className="earnings-chart-day" key={day.day}>
       <small>R{Math.round(Number(day.total_zar || 0)).toLocaleString("en-ZA")}</small>
       <div title={`R${Number(day.total_zar || 0).toLocaleString("en-ZA")}`} className="earnings-chart-track"><span style={{height:`${Math.max(4,Number(day.total_zar || 0)/weeklyMax*72)}px`}} /></div>
       <small>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][index]}</small>
     </div>)}
-  </div>
+  </div> : <p className="form-hint earnings-empty-week">No earnings recorded this week.</p>}
   <details className="earnings-details earnings-daily-details">
     <summary>Daily breakdown</summary>
     {weeklyDaily.map(day => <div className="earnings-compact-row" key={day.day}>
