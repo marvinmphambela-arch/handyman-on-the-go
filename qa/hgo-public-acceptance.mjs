@@ -80,8 +80,8 @@ for (const [label, engine, options] of configurations) {
       assert.equal(await footer.getByRole("link", { name: "Help", exact: true }).getAttribute("href"), "/help");
       assert.equal(await footer.getByRole("link", { name: "Policies", exact: true }).getAttribute("href"), "/policies");
       await page.goto(site + "/help-and-policies#pricing");
-      assert.equal(new URL(page.url()).pathname, "/policies");
       assert.equal(new URL(page.url()).hash, "#pricing");
+      await page.getByRole("heading", { name: "Pricing structure", exact: true }).waitFor({ state: "visible" });
     });
     await check("password reset form gives the submit button space", async () => {
       await page.goto(site + "/forgot-password");
