@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Policies | Handyman on the Go",
-  description: "Handyman on the Go terms, pricing, payments, verification, cancellations, refunds and contact details.",
+  description: "Handyman on the Go terms, pricing, payments, verification, cancellations, refunds, privacy and contact details.",
 };
 
 const sections = [
@@ -15,6 +15,7 @@ const sections = [
   ["payments", "Payment process"],
   ["verification", "Verification process"],
   ["refunds-and-cancellations", "Refund & Cancellation Policy"],
+  ["privacy", "Privacy Policy"],
   ["contact", "Contact information"],
 ] as const;
 
@@ -47,7 +48,7 @@ export default async function PoliciesPage() {
     <div className="container request-shell hgo-policies" style={{ display: "grid", gap: 24 }}>
       <div className="request-heading" style={{ marginBottom: 8 }}>
         <h1>Policies</h1>
-        <p>Read HGO’s terms, payment and cancellation policies.</p>
+        <p>Read HGO’s terms, payment, cancellation and privacy policies.</p>
       </div>
       <nav className="request-card policy-contents" aria-labelledby="policy-contents-heading">
         <h2 id="policy-contents-heading">On this page</h2>
@@ -80,6 +81,30 @@ export default async function PoliciesPage() {
         <h2>Refund &amp; Cancellation Policy</h2>
         <p>You can cancel an open request or cancel a confirmed booking before work starts. HGO shows the applicable callout cancellation fee before you confirm the cancellation. Once work has started, request a cancellation review through the booking.</p>
         <p>For duplicate platform payments, payments that could not be applied to a job, or other refund requests, contact HGO Support with the booking and payment reference. HGO reviews the circumstances and will explain the outcome and any refund due. For a direct payment, contact the provider who received the payment. HGO Support can help review the booking if you need assistance.</p>
+      </section>
+      <section className="request-card" id="privacy">
+        <h2>Privacy Policy</h2>
+        <p>BLK SMITH (Pty) Ltd, trading as Handyman on the Go (HGO), handles your personal information when you use the platform.</p>
+
+        <h3>What we collect and why</h3>
+        <p>We use your account and contact details to manage sign-in and help you use HGO. We use job descriptions, photos, locations, offers and booking records to match requests with handymen and help customers manage their bookings. We use payment records and support messages to help resolve payment, booking and safety concerns.</p>
+        <p>Handymen submit an identity document and verification selfie so HGO can check their identity. Customers and handymen can also upload a profile photo.</p>
+
+        <h3>Required and optional information</h3>
+        <p>We need your name, email address and phone number to create your account. To post a job, provide a description and confirm the job location. You can leave out job photos and private access instructions.</p>
+        <p>Handymen must submit an identity document and selfie to complete identity verification. Without verification, they cannot receive matching job requests or send offers. Handymen also need a profile photo to send offers. Customer profile photos are optional.</p>
+
+        <h3>Who can see your information</h3>
+        <p>We share booking information with the people involved in the booking. A handyman you book can see your customer profile photo during an active booking. Customers can see a handyman’s profile photo on offers and confirmed bookings.</p>
+        <p>HGO stores identity documents and verification selfies in private storage. Authorised HGO staff access them to review verification. HGO uses service providers to host the platform and process platform payments.</p>
+
+        <h3>Processing outside South Africa</h3>
+        <p>HGO uses service providers outside South Africa to host the platform. Where personal information is transferred outside South Africa, POPIA requires safeguards for the transfer. Contact HGO Support to ask where your information is processed or what protections apply. We can check with our service providers for more detail when needed.</p>
+
+        <h3>Retention and your requests</h3>
+        <p>How long HGO keeps information depends on what it is used for, any open booking, dispute or safety concern, and any applicable legal or recordkeeping requirements. Customers can remove a profile photo from their account. Handymen can contact HGO Support to request a change or removal.</p>
+        <p>To ask how long we hold your information, request access, correction or deletion, or ask us to review a verification decision, email <a href="mailto:support@handymanonthego.co.za">HGO Support</a>. Include the email address linked to your HGO account and describe your request.</p>
+        <p>You may also lodge a complaint with South Africa’s <a href="https://inforegulator.org.za/complaints/">Information Regulator</a> about how HGO handles your personal information.</p>
       </section>
       <section className="request-card" id="contact">
         <h2>Contact information</h2>
