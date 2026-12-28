@@ -99,7 +99,7 @@ export default async function PoliciesPage() {
         <p>HGO stores identity documents and verification selfies in private storage. Authorised HGO staff access them to review verification. HGO uses service providers to host the platform and process platform payments.</p>
 
         <h3>Processing outside South Africa</h3>
-        <p>HGO uses service providers to run the platform. If we transfer personal information outside South Africa, HGO must meet POPIA’s requirements for the transfer. Contact HGO Support to ask where your information is processed and what safeguards apply.</p>
+        <p>HGO uses service providers outside South Africa for platform hosting and email delivery. POPIA requires safeguards for these transfers, including protections for any onward transfer where applicable. You can contact HGO Support to ask where your information is processed and what safeguards apply.</p>
 
         <h3>Retention and your requests</h3>
         <p>How long HGO keeps information depends on what it is used for, any open booking, dispute or safety concern, and any applicable legal or recordkeeping requirements. Customers can remove a profile photo from their account. Handymen can contact HGO Support to request a change or removal.</p>
