@@ -76,6 +76,7 @@ for (const [label, engine, options] of configurations) {
     await check("Help and Policies are separate", async () => {
       await page.goto(site + "/help");
       await page.getByRole("heading", { name: "Help", exact: true }).waitFor();
+      await page.getByText("Get help", { exact: true }).waitFor({ state: "visible", timeout: 15000 });
       const footer = page.locator(".site-resources");
       assert.equal(await footer.getByRole("link", { name: "Help", exact: true }).getAttribute("href"), "/help");
       assert.equal(await footer.getByRole("link", { name: "Policies", exact: true }).getAttribute("href"), "/policies");
