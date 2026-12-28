@@ -1,16 +1,27 @@
-name: Audit HGO support contacts
+name: Verify live HGO support contacts
 on:
   push:
     branches: [qa/hgo-support-contact-audit]
 permissions:
   contents: read
 jobs:
-  audit:
+  contacts:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 7
     steps:
-      - uses: actions/checkout@v4
-      - name: Locate public contact references
+      - name: Check email and phone links
         run: |
-          git grep -nE 'mailto:|tel:|wa\.me|HGO_SUPPORT_EMAIL|support@' -- app components lib public supabase ':!*.svg' ':!*.map' | cut -d: -f1-2 | sort -u
-          git grep -hoE 'mailto:[A-Za-z0-9_.+@-]+|tel:\+?[0-9]+|support@[A-Za-z0-9.-]+' -- app components lib public supabase ':!*.svg' ':!*.map' | sort -u
+          for attempt in {1..25}; do
+            passed=0
+            for route in help policies support; do
+              if curl --fail --silent --show-error --max-time 8 "https://handymanonthego.co.za/$route" -o "$route.html" \
+                && grep -Fq 'href="mailto:support@handymanonthego.co.za"' "$route.html" \
+                && grep -Fq 'href="tel:+27605075446"' "$route.html"; then
+                echo "PASS /$route"
+                passed=$((passed+1))
+              fi
+            done
+            if [ "$passed" -eq 3 ]; then exit 0; fi
+            sleep 10
+          done
+          exit 1
