@@ -126,7 +126,7 @@ export default async function AccountPage() {
         <Link href="/support" className="btn btn-navy dashboard-help">Get help</Link>
       </div>
     </div></header>
-    <div className="container request-shell">
+    <div className="container request-shell dashboard-stack">
       <div className="request-heading"><div className="eyebrow">CUSTOMER DASHBOARD</div><h1>Welcome{profile?.full_name ? `, ${profile.full_name}` : ""}.</h1><p>Compare handyman offers and choose the one that works best for you.</p><p className="form-hint">Email verification: <strong>{emailVerified ? "Verified" : "Not verified"}</strong></p></div>
       <SharedNotificationCenter role="customer" />
       <div className="section-heading"><div><div className="eyebrow">YOUR HOME SERVICES</div><h2>My job requests</h2></div></div>

@@ -51,6 +51,6 @@ export default function HandymanDashboardTabs({ home, bookings, cancellations, e
     <nav className="handyman-dashboard-nav" aria-label="Dashboard sections">
       {tabs.map(tab => <button key={tab.id} type="button" className={active === tab.id ? "active" : ""} aria-current={active === tab.id ? "page" : undefined} onClick={() => { setActive(tab.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{tab.label}</button>)}
     </nav>
-    <section className="handyman-dashboard-panel">{panels[active]}</section>
+    <section className="handyman-dashboard-panel dashboard-stack">{panels[active]}</section>
   </>;
 }
