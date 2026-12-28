@@ -1468,3 +1468,42 @@ form.form-step > button[type="submit"] { margin-top: 24px; }
   color: var(--navy);
 }
 
+
+.earnings-details > .earnings-total-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  min-height: 44px;
+  line-height: 1.4;
+}
+
+.earnings-total-summary > strong { font: inherit; }
+.earnings-details > .earnings-total-summary > .earnings-summary-total {
+  color: #355062;
+  font-size: .8125rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.earnings-summary-total > small {
+  display: block;
+  margin-top: 4px;
+  color: #52616c;
+  font-size: .75rem;
+  font-weight: 500;
+}
+
+@media (max-width: 420px) {
+  .earnings-details > .earnings-total-summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+  .earnings-details > .earnings-total-summary > .earnings-summary-total {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+  }
+  .earnings-details > .earnings-total-summary::after {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}

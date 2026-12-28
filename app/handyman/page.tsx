@@ -345,17 +345,17 @@ export default async function HandymanDashboard({ searchParams }: {
 </section>
 
 <div className="earnings-balance-grid">
-  <section className="request-card earnings-balance-card"><small>PLATFORM AVAILABLE</small><h3>{liveBalanceResult?.error ? "Temporarily unavailable" : `R${platformHeldEarnings.toLocaleString("en-ZA")}`}</h3></section>
-  <section className="request-card earnings-balance-card"><small>PAID OUT</small><h3>R{paidEarnings.toLocaleString("en-ZA")}</h3></section>
-  <section className="request-card earnings-balance-card"><small>ACCESS WALLET</small><h3>R{accessWalletBalance.toLocaleString("en-ZA")}</h3></section>
-  <section className="request-card earnings-balance-card"><small>DIRECT PAYMENT EARNINGS</small><h3>R{directEftEarnings.toLocaleString("en-ZA")}</h3></section>
+  <section className="request-card earnings-balance-card"><small>AVAILABLE FOR PAYOUT</small><h3>{liveBalanceResult?.error ? "Temporarily unavailable" : `R${platformHeldEarnings.toLocaleString("en-ZA")}`}</h3></section>
   <section className="request-card earnings-balance-card"><small>OUTSTANDING SERVICE FEE</small><h3>R{outstandingCommission.toLocaleString("en-ZA")}</h3></section>
 </div>
 
 <InstantWithdrawal availableAmount={instantEligibleEarnings} />
 
 <details className="earnings-details earnings-section-details">
-  <summary>Access Wallet <span>Top up and view recent activity</span></summary>
+  <summary className="earnings-total-summary">
+    <strong>Access Wallet</strong>
+    <span className="earnings-summary-total">Balance R{accessWalletBalance.toLocaleString("en-ZA")}</span>
+  </summary>
   <section className="request-card earnings-inner-card">
     <p>Use your Access Wallet to keep your account ready for offers.</p>
     {launchCredit && (
@@ -375,7 +375,13 @@ export default async function HandymanDashboard({ searchParams }: {
 </details>
 
 <details className="earnings-details earnings-section-details">
-  <summary>Completed job earnings <span>{earnings.length} recent records</span></summary>
+  <summary className="earnings-total-summary">
+    <strong>Completed job earnings</strong>
+    <span className="earnings-summary-total">
+      Direct payments R{directEftEarnings.toLocaleString("en-ZA")}
+      <small>{earnings.length} recent records</small>
+    </span>
+  </summary>
   {earnings.length === 0 ? <p className="privacy-note">Completed-job earnings will appear here.</p> : earnings.map(item => <article className="earnings-job-row" key={item.id}>
     <div className="earnings-job-main">
       <div><b>{new Date(item.completed_at).toLocaleDateString("en-ZA", { dateStyle:"medium" })}</b><small>{item.payment_method === "direct_eft" ? "Direct payment" : "Platform payment"} · <span className="capitalize">{item.status.replaceAll("_", " ")}</span></small></div>
@@ -393,7 +399,13 @@ export default async function HandymanDashboard({ searchParams }: {
 </details>
 
 <details className="earnings-details earnings-section-details">
-  <summary>Payout history <span>{payouts.length} recent records</span></summary>
+  <summary className="earnings-total-summary">
+    <strong>Payout history</strong>
+    <span className="earnings-summary-total">
+      Paid out R{paidEarnings.toLocaleString("en-ZA")}
+      <small>{payouts.length} recent records</small>
+    </span>
+  </summary>
   {payouts.length === 0 ? <p className="privacy-note">No payout requests yet.</p> : payouts.map(item => <div className="earnings-compact-row" key={item.id}>
     <span>{item.payout_type === "instant" ? "Instant withdrawal" : "Weekly payout"}<small>{new Date(item.requested_at).toLocaleString("en-ZA", { dateStyle:"medium", timeStyle:"short" })}</small></span>
     <b>R{item.net_amount_zar.toLocaleString("en-ZA")}<small className="capitalize">{item.status.replaceAll("_", " ")}</small></b>
