@@ -1,0 +1,23 @@
+name: HGO published retention notice
+on:
+  push:
+    branches: [qa/hgo-live-retention-notice]
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Verify the published deadlines
+        run: |
+          for attempt in {1..20}; do
+            if curl --fail --silent --show-error --max-time 8 https://handymanonthego.co.za/policies -o policy.html \
+              && grep -Fq 'HGO removes identity documents and verification selfies from active storage within 30 days' policy.html \
+              && grep -Fq 'removes that record within 30 days of account closure' policy.html; then
+              echo "The live policy includes the verification file and account closure deadlines."
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
