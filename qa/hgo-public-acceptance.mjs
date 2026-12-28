@@ -120,6 +120,19 @@ for (const [label, engine, options] of configurations) {
       });
       assert.equal(gap, "20px");
     });
+    await check("footer tagline is bold, readable and fits its viewport", async () => {
+      await page.goto(site);
+      const tagline = page.locator(".footer-tagline");
+      await tagline.scrollIntoViewIfNeeded({ timeout: 15000 });
+      assert.equal(await tagline.textContent(), "Your Home. Your Choice. Your Handyman.");
+      const style = await tagline.evaluate(node => {
+        const css = getComputedStyle(node);
+        const box = node.getBoundingClientRect();
+        return { size: css.fontSize, weight: Number(css.fontWeight), fits: box.left >= 0 && box.right <= document.documentElement.clientWidth + 1 };
+      });
+      assert.equal(style.size, "16px");
+      assert.ok(style.weight >= 700 && style.fits, JSON.stringify(style));
+    });
     await check("keyboard can reach homepage sign in", async () => {
       await page.goto(site);
       let found = false;
