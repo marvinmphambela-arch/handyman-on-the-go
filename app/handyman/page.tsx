@@ -401,7 +401,6 @@ export default async function HandymanDashboard({ searchParams }: {
 
 <details className="earnings-details earnings-section-details">
   <summary>Bank account &amp; payout settings</summary>
-  <p className="form-hint">Add your bank details when you’re ready to receive payouts for jobs paid through HGO.</p>
   <HandymanBankAccountForm />
   <p className="privacy-note">Weekly payouts are scheduled for Monday. Your bank details are stored securely.</p>
 </details>
