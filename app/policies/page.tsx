@@ -1,0 +1,97 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Policies | Handyman on the Go",
+  description: "Handyman on the Go terms, pricing, payments, verification, cancellations, refunds and contact details.",
+};
+
+const sections = [
+  ["terms", "Terms of Service"],
+  ["pricing", "Pricing structure"],
+  ["payments", "Payment process"],
+  ["verification", "Verification process"],
+  ["refunds-and-cancellations", "Refund & Cancellation Policy"],
+  ["contact", "Contact information"],
+] as const;
+
+async function getCommissionPercent() {
+  try {
+    const { data } = await createAdminClient()
+      .from("platform_financial_settings")
+      .select("commission_percent")
+      .eq("id", true)
+      .single();
+    return typeof data?.commission_percent === "number" ? data.commission_percent : null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function PoliciesPage() {
+  const commissionPercent = await getCommissionPercent();
+  const serviceFee = commissionPercent === null
+    ? "a service fee on the accepted labour amount"
+    : `a service fee of ${commissionPercent}% of the accepted labour amount`;
+
+  return <main className="request-page">
+    <header className="request-nav">
+      <div className="container request-nav-inner">
+        <Link href="/" className="back-link">Handyman on the Go home</Link>
+        <Link href="/help" className="back-link">Help</Link>
+      </div>
+    </header>
+    <div className="container request-shell hgo-policies" style={{ display: "grid", gap: 24 }}>
+      <div className="request-heading" style={{ marginBottom: 8 }}>
+        <h1>Policies</h1>
+        <p>Read HGO’s terms, payment and cancellation policies.</p>
+      </div>
+      <nav className="request-card policy-contents" aria-labelledby="policy-contents-heading">
+        <h2 id="policy-contents-heading">On this page</h2>
+        <ul>{sections.map(([id, title]) => <li key={id}><a href={`#${id}`}>{title}</a></li>)}</ul>
+      </nav>
+      <section className="request-card" id="terms">
+        <h2>Terms of Service</h2>
+        <p>BLK SMITH (Pty) Ltd, trading as Handyman on the Go (HGO), operates a marketplace where customers can post job requests, compare offers and book independent service providers. The provider you book performs the work.</p>
+        <p>Keep your account and booking information accurate. Customers and providers should agree on the scope, price and timing before work starts, and agree to any changes before additional work is performed. Treat other users respectfully and report safety or booking concerns to HGO Support.</p>
+        <p>These terms do not limit any rights you have under applicable South African law.</p>
+      </section>
+      <section className="request-card" id="pricing">
+        <h2>Pricing structure</h2>
+        <p>Independent providers set their own quotes in South African rand. Compare the offers you receive and review the quoted price and what it covers before booking. Where available, FairPrice provides a guide to labour costs for the service and area. The accepted offer sets the agreed price.</p>
+        <p>HGO charges providers {serviceFee}. Providers use the Access Wallet for applicable service fees and can see their balance and transactions in Earnings.</p>
+      </section>
+      <section className="request-card" id="payments">
+        <h2>Payment process</h2>
+        <p>Customers choose a payment method when posting a job. The provider can see that choice before making an offer.</p>
+        <ul>
+          <li><strong>Platform payment.</strong> Where available, pay the agreed amount through Paystack after the work is finished. Once payment is verified, confirm completion in HGO.</li>
+          <li><strong>Direct payment.</strong> Pay the provider directly in cash or by EFT, then confirm completion in HGO.</li>
+        </ul>
+      </section>
+      <section className="request-card" id="verification">
+        <h2>Verification process</h2>
+        <p>Handymen confirm their email and submit an identity document and a selfie through their HGO account. Authorised HGO administrators review the submission. The handyman can check the outcome in their account and must pass identity verification before receiving matching job requests and sending offers.</p>
+      </section>
+      <section className="request-card" id="refunds-and-cancellations">
+        <h2>Refund &amp; Cancellation Policy</h2>
+        <p>You can cancel an open request or cancel a confirmed booking before work starts. HGO shows the applicable callout cancellation fee before you confirm the cancellation. Once work has started, request a cancellation review through the booking.</p>
+        <p>For duplicate platform payments, payments that could not be applied to a job, or other refund requests, contact HGO Support with the booking and payment reference. HGO reviews the circumstances and will explain the outcome and any refund due. For a direct payment, contact the provider who received the payment. HGO Support can help review the booking if you need assistance.</p>
+      </section>
+      <section className="request-card" id="contact">
+        <h2>Contact information</h2>
+        <address>
+          <strong>BLK SMITH (Pty) Ltd, trading as Handyman on the Go</strong><br />
+          20 Van Zyl Ham Street<br />
+          Mindalore, Krugersdorp<br />
+          1739, South Africa
+        </address>
+        <p>Email <a href="mailto:support@handymanonthego.co.za">support@handymanonthego.co.za</a><br />
+          Phone <a href="tel:+27605075446">+27 60 507 5446</a></p>
+      </section>
+    </div>
+  </main>;
+}

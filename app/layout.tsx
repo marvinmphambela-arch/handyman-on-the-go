@@ -44,7 +44,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </div>
         {children}
         <footer className="site-policy-footer">
-          <div className="container"><Link href="/help-and-policies">Help &amp; Policies</Link></div>
+          <nav className="container site-resources" aria-label="Help and policies">
+            <Link href="/help">Help</Link>
+            <Link href="/policies">Policies</Link>
+          </nav>
         </footer>
       </body>
     </html>
