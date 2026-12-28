@@ -53,6 +53,24 @@ for (const [label, engine, options] of configurations) {
       assert.ok(result.validLinks, "broken policy contents links");
       assert.ok(result.gaps.length && result.gaps.every(gap => gap >= 23), JSON.stringify(result.gaps));
     });
+    await check("primary homepage controls are at least 44px high", async () => {
+      await page.goto(site);
+      for (const name of ["Sign in", "Find a handyman", "I’m a handyman"]) {
+        const box = await page.getByRole("link", { name, exact: true }).boundingBox();
+        assert.ok(box && box.height >= 44, name + " height " + box?.height);
+      }
+    });
+    if (options.viewport.width <= 600) {
+      await check("job progress labels sit below the numbered circles", async () => {
+        await page.goto(site + "/request");
+        const labels = await page.locator(".progress-step").evaluateAll(steps => steps.map(step => {
+          const circle = step.querySelector("span")?.getBoundingClientRect();
+          const label = step.querySelector("small")?.getBoundingClientRect();
+          return Boolean(circle && label && label.top >= circle.bottom);
+        }));
+        assert.ok(labels.length && labels.every(Boolean));
+      });
+    }
     await check("keyboard can reach homepage sign in", async () => {
       await page.goto(site);
       let found = false;
@@ -68,7 +86,7 @@ for (const [label, engine, options] of configurations) {
     await check("policy page automated accessibility", async () => {
       await page.goto(site + "/help-and-policies");
       const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-      assert.equal(violations.length, 0, violations.map(i => i.id + " (" + i.nodes.length + ")").join(", "));
+      assert.equal(violations.length, 0, violations.map(i => i.id + " " + i.nodes.map(n => n.target.join(" ") + " " + n.failureSummary).join("; ")).join(", "));
     });
   } finally {
     await browser.close();
