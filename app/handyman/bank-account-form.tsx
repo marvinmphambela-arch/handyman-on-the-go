@@ -80,29 +80,6 @@ export default function HandymanBankAccountForm() {
     }
   }
 
-  async function deactivate() {
-    if (!window.confirm("Remove this bank account from your active payout details?")) return;
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      const response = await fetch("/api/handyman/bank-account", { method: "DELETE" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "We could not remove your bank details.");
-      setBank(null);
-      setBankName("");
-      setBankCode("");
-      setHolder("");
-      setAccountNumber("");
-      setAccountType("savings");
-      setMessage("Your payout bank details have been deactivated.");
-    } catch (removeError) {
-      setError(removeError instanceof Error ? removeError.message : "We could not remove your bank details.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return <section className="request-card form-step">
     <div className="eyebrow">SECURE PAYOUT DETAILS</div>
     <h3>Bank account</h3>
@@ -134,7 +111,6 @@ export default function HandymanBankAccountForm() {
         {message && <p className="privacy-note" role="status">{message}</p>}
         <button className="btn btn-orange" type="submit" disabled={busy}>{busy ? "Saving..." : bank ? "Update bank details" : "Save bank details"}</button>
       </form>
-      {bank && <button className="btn btn-dark" type="button" onClick={deactivate} disabled={busy} style={{marginTop:"12px"}}>Remove payout bank account</button>}
       {!message && error && <p className="form-error" role="alert">{error}</p>}
     </>}
   </section>;
