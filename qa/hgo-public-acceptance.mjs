@@ -44,7 +44,9 @@ for (const [label, engine, options] of configurations) {
     });
     await check("policy contents links and card spacing", async () => {
       await page.goto(site + "/help-and-policies");
-      const result = await page.locator(".hgo-policies").evaluate(container => {
+      const policies = page.locator(".hgo-policies:visible");
+      await policies.locator(".request-card").last().waitFor({ state: "visible" });
+      const result = await policies.evaluate(container => {
         const elements = [...container.querySelectorAll(":scope > .request-card")];
         const gaps = elements.slice(1).map((card, index) => card.getBoundingClientRect().top - elements[index].getBoundingClientRect().bottom);
         const anchors = [...container.querySelectorAll("nav a[href^='#']")];
