@@ -80,33 +80,12 @@ export default function HandymanBankAccountForm() {
     }
   }
 
-  async function deactivate() {
-    if (!window.confirm("Remove this bank account from your active payout details?")) return;
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      const response = await fetch("/api/handyman/bank-account", { method: "DELETE" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "We could not remove your bank details.");
-      setBank(null);
-      setBankName("");
-      setBankCode("");
-      setHolder("");
-      setAccountNumber("");
-      setAccountType("savings");
-      setMessage("Your payout bank details have been deactivated.");
-    } catch (removeError) {
-      setError(removeError instanceof Error ? removeError.message : "We could not remove your bank details.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return <section className="request-card form-step">
     <div className="eyebrow">SECURE PAYOUT DETAILS</div>
     <h3>Bank account</h3>
-    <p>Add the bank account where you want approved platform payouts sent. Your full account number is encrypted before storage and is never shown again after saving.</p>
+    <p className="form-hint" style={{ marginTop: 8 }}>
+      {bank ? "Your HGO payouts go to the account below." : "Add a bank account to receive payouts for jobs paid through HGO."}
+    </p>
     {loading ? <p className="privacy-note">Loading your saved bank details...</p> : <>
       {bank && <div className="review-summary">
         <div className="review-row"><small>ACTIVE BANK</small><b>{bank.bank_name}</b></div>
@@ -129,12 +108,11 @@ export default function HandymanBankAccountForm() {
         </select>
         <label className="field-label" htmlFor="payout-account-number">Account number {bank ? "(enter again to replace)" : ""}</label>
         <input id="payout-account-number" required inputMode="numeric" autoComplete="off" minLength={6} maxLength={20} value={accountNumber} onChange={event => setAccountNumber(event.target.value)} placeholder={bank ? "Enter new account number" : "Enter account number"} />
-        <p className="form-hint">For security, the full account number cannot be retrieved or displayed after saving. Enter it again only when changing the account number.</p>
+        <p className="form-hint">Your account number is encrypted. Only the last four digits are shown after saving.</p>
         {error && <p className="form-error" role="alert">{error}</p>}
         {message && <p className="privacy-note" role="status">{message}</p>}
         <button className="btn btn-orange" type="submit" disabled={busy}>{busy ? "Saving..." : bank ? "Update bank details" : "Save bank details"}</button>
       </form>
-      {bank && <button className="btn btn-dark" type="button" onClick={deactivate} disabled={busy} style={{marginTop:"12px"}}>Remove payout bank account</button>}
       {!message && error && <p className="form-error" role="alert">{error}</p>}
     </>}
   </section>;

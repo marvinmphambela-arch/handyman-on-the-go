@@ -217,7 +217,7 @@ export default async function HandymanDashboard({ searchParams }: {
       .eq("handyman_id", user.id).maybeSingle()
     : { data: null, error: null };
 
-  return <main className="request-page">
+  return <main className="request-page handyman-workspace">
     <RealtimeRefresh />
     <header className="request-nav"><div className="container request-nav-inner dashboard-nav">
       <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true" /><span className="brand-name">Handyman <span className="brand-accent">On The Go</span><sup>™</sup></span></Link>
@@ -243,7 +243,7 @@ export default async function HandymanDashboard({ searchParams }: {
         available={Boolean(profile.available)}
         opportunitiesCount={opportunities.length}
       />
-<div className="section-heading" id="new-jobs"><div><div className="eyebrow">AVAILABLE WORK</div><h2>New opportunities ({opportunities.length})</h2></div></div>
+<div className="section-heading handyman-work-heading" id="new-jobs"><div><div className="eyebrow">AVAILABLE WORK</div><h2>New opportunities ({opportunities.length})</h2></div></div>
       {!profile.available && <section className="request-card"><h3>You are marked unavailable.</h3><p>Switch on your availability below to receive matching job opportunities.</p></section>}
       {profile.verification_status === "approved" && profile.available && opportunities.length === 0 && <section className="request-card"><p className="privacy-note">No matching open jobs right now. New requests will appear here automatically.</p></section>}
       {profile.available && opportunities.length > 0 && <div className="job-list">{opportunities.map(job => {
@@ -261,15 +261,15 @@ export default async function HandymanDashboard({ searchParams }: {
       })}</div>}
         </>}
         bookings={<>
-<div className="section-heading" id="my-bookings"><div><div className="eyebrow">YOUR WORK</div><h2>Active bookings ({bookings.length})</h2></div></div>
+<div className="section-heading handyman-work-heading" id="my-bookings"><div><div className="eyebrow">YOUR WORK</div><h2>Active bookings ({bookings.length})</h2></div></div>
       {bookings.length === 0 ? <section className="request-card"><p className="privacy-note">No active bookings yet. When a customer accepts your offer, the booking will appear here automatically.</p></section> :
         <div className="job-list">{bookings.map(booking => {
           const customer = customerByBooking.get(booking.id);
           return <article className="request-card" id={`booking-${booking.id}`} key={booking.id}>
-          <div className="eyebrow"><StatusBadge status={booking.safety_review_pending ? "under_review" : booking.status} /> · <span className="capitalize">{booking.urgency}</span></div>
-          <h2>{booking.title}</h2><div className={`payment-method-badge ${booking.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{booking.payment_method === "platform" ? "💳" : "🤝"}</span><span>{booking.payment_method === "platform" ? "Platform Payment" : booking.payment_method === "direct_eft" ? "Direct payment" : "Payment method not recorded"}</span></div><p>{booking.description}</p>
+          <div className="handyman-booking-status"><StatusBadge status={booking.safety_review_pending ? "under_review" : booking.status} /><span className="capitalize">{booking.urgency}</span></div>
+          <h3>{booking.title}</h3><div className={`payment-method-badge ${booking.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{booking.payment_method === "platform" ? "💳" : "🤝"}</span><span>{booking.payment_method === "platform" ? "Platform Payment" : booking.payment_method === "direct_eft" ? "Direct payment" : "Payment method not recorded"}</span></div><p>{booking.description}</p>
           <JobRequirements job={booking} />
-          <div className="review-summary">
+          <div className="review-summary handyman-booking-address">
             <header className="customer-offer-provider">
               <HandymanProfilePhoto key={customer?.photo_path ?? ""} path={customer?.photo_path} customer preview />
               <div>
@@ -289,7 +289,8 @@ export default async function HandymanDashboard({ searchParams }: {
             : booking.status === "in_progress" ? <p className="success-note">Work is marked as in progress.</p> : booking.handyman_en_route_at ? <><p className="success-note">You marked yourself as on the way at {new Date(booking.handyman_en_route_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}.</p>{booking.handyman_arrived_at ? <p className="success-note">Waiting for the customer to confirm your arrival.</p> : <StartWorkButton jobId={booking.id} />}</> : <MarkEnRouteButton jobId={booking.id} />}
         </article>;
         })}</div>}
-      <div className="section-heading"><div><div className="eyebrow">PREVIOUS OFFERS</div><h2>Previous offers ({rejectedJobs.length})</h2></div></div>
+      <section className="handyman-previous-offers" aria-labelledby="previous-offers-heading">
+        <h2 className="handyman-work-heading" id="previous-offers-heading">Previous offers ({rejectedJobs.length})</h2>
       {rejectedJobs.length === 0 ? <section className="request-card"><p className="privacy-note">Jobs you decline will be listed here for your reference.</p></section> :
         <div className="job-list">{rejectedJobs.map(job => {
           const category = Array.isArray(job.service_categories) ? job.service_categories[0]?.name : job.service_categories?.name;
@@ -300,6 +301,7 @@ export default async function HandymanDashboard({ searchParams }: {
             <p className="privacy-note">Your previous offer was declined. If the job is still open, it also appears under New opportunities, where you can revise and resubmit your offer.</p>
           </article>;
         })}</div>}
+      </section>
         </>}
         cancellations={<>
 <div className="section-heading" id="cancellations"><div><div className="eyebrow">CANCELLATIONS</div><h2>Notifications ({notifications.length})</h2></div></div>
@@ -401,7 +403,6 @@ export default async function HandymanDashboard({ searchParams }: {
 
 <details className="earnings-details earnings-section-details">
   <summary>Bank account &amp; payout settings</summary>
-  <p className="form-hint">Add your bank details when you’re ready to receive payouts for jobs paid through HGO.</p>
   <HandymanBankAccountForm />
   <p className="privacy-note">Weekly payouts are scheduled for Monday. Your bank details are stored securely.</p>
 </details>
