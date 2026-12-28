@@ -1,0 +1,77 @@
+import { chromium, webkit, devices } from "playwright";
+import AxeBuilder from "@axe-core/playwright";
+import assert from "node:assert/strict";
+
+const site = "https://handymanonthego.co.za";
+const configurations = [
+  ["desktop Chromium", chromium, { viewport: { width: 1440, height: 900 } }],
+  ["desktop WebKit", webkit, { viewport: { width: 1440, height: 900 } }],
+  ["iPhone emulation", webkit, devices["iPhone 13"]],
+  ["Android emulation", chromium, devices["Pixel 7"]],
+  ["tablet portrait", webkit, devices["iPad (gen 7)"]],
+  ["tablet landscape", webkit, devices["iPad (gen 7) landscape"]],
+];
+let failures = 0;
+for (const [label, engine, options] of configurations) {
+  const browser = await engine.launch();
+  try {
+    const context = await browser.newContext(options);
+    const page = await context.newPage();
+    async function check(name, test) {
+      try {
+        await test();
+        console.log(`PASS ${label}: ${name}`);
+      } catch (error) {
+        failures++;
+        console.log(`FAIL ${label}: ${name}: ${error.message}`);
+      }
+    }
+    for (const path of ["/", "/login", "/signup?role=customer", "/signup?role=handyman", "/request", "/help-and-policies"]) {
+      await check(path + " loads without horizontal overflow", async () => {
+        const response = await page.goto(site + path, { waitUntil: "domcontentloaded", timeout: 65000 });
+        assert.ok(response?.ok(), "HTTP " + response?.status());
+        await page.locator("main").waitFor({ state: "visible" });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), "horizontal overflow");
+      });
+    }
+    await check("homepage routes to the correct forms", async () => {
+      await page.goto(site);
+      for (const [name, route] of [["Sign in", "/login"], ["Find a handyman", "/signup?role=customer"], ["I’m a handyman", "/signup?role=handyman"]]) {
+        const link = page.getByRole("link", { name, exact: true });
+        assert.equal(await link.getAttribute("href"), route);
+        assert.ok(await link.isVisible(), name + " is hidden");
+      }
+    });
+    await check("policy contents links and card spacing", async () => {
+      await page.goto(site + "/help-and-policies");
+      const result = await page.locator(".hgo-policies").evaluate(container => {
+        const elements = [...container.querySelectorAll(":scope > .request-card")];
+        const gaps = elements.slice(1).map((card, index) => card.getBoundingClientRect().top - elements[index].getBoundingClientRect().bottom);
+        const anchors = [...container.querySelectorAll("nav a[href^='#']")];
+        return { gaps, validLinks: anchors.length > 0 && anchors.every(anchor => document.getElementById(anchor.hash.slice(1))) };
+      });
+      assert.ok(result.validLinks, "broken policy contents links");
+      assert.ok(result.gaps.length && result.gaps.every(gap => gap >= 23), JSON.stringify(result.gaps));
+    });
+    await check("keyboard can reach homepage sign in", async () => {
+      await page.goto(site);
+      let found = false;
+      for (let i = 0; i < 15; i++) {
+        await page.keyboard.press("Tab");
+        if (await page.evaluate(() => document.activeElement?.getAttribute("href") === "/login")) {
+          found = true;
+          break;
+        }
+      }
+      assert.ok(found, "Sign in not reached by Tab");
+    });
+    await check("policy page automated accessibility", async () => {
+      await page.goto(site + "/help-and-policies");
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      assert.equal(violations.length, 0, violations.map(i => i.id + " (" + i.nodes.length + ")").join(", "));
+    });
+  } finally {
+    await browser.close();
+  }
+}
+if (failures) process.exitCode = 1;
