@@ -1,3 +1,4 @@
+import { supportEmail, supportEmailHref, supportPhone, supportPhoneHref } from "@/lib/support-contacts";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -44,7 +45,7 @@ export default function HelpPage() {
           <p><Link href="/forgot-password">Reset my password</Link></p>
           <p>For a booking issue, open the booking and choose <strong>Get help</strong> so the support request includes your booking.</p>
           <Link href="/support">Open HGO Support</Link>
-          <p><a href="mailto:support@handymanonthego.co.za">Email HGO Support</a></p>
+          <p>Email <a href={supportEmailHref}>{supportEmail}</a><br />Call <a href={supportPhoneHref}>{supportPhone}</a></p>
         </section>
       </div>
     </main>

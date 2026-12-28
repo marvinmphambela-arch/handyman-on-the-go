@@ -1,3 +1,4 @@
+import { supportEmail, supportEmailHref, supportPhone, supportPhoneHref } from "@/lib/support-contacts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -109,7 +110,7 @@ export default async function PoliciesPage() {
           <li><strong>Profile photos.</strong> Customers can remove their profile photo in their account. Handymen can ask HGO Support to change or remove theirs. HGO aims to remove your photo from active storage within 30 days of account closure or approval of a deletion request.</li>
         </ul>
         <p>HGO may keep relevant information longer where needed for an investigation, an active dispute or a legal obligation. HGO reviews these cases and removes the information when there is no longer a lawful reason to keep it.</p>
-        <p>To ask how long we hold your information, request access, correction or deletion, or ask us to review a verification decision, email <a href="mailto:support@handymanonthego.co.za">HGO Support</a>. Include the email address linked to your HGO account and describe your request.</p>
+        <p>To ask how long we hold your information, request access, correction or deletion, or ask us to review a verification decision, email <a href={supportEmailHref}>HGO Support</a>. Include the email address linked to your HGO account and describe your request.</p>
         <p>You may also lodge a complaint with South Africa’s <a href="https://inforegulator.org.za/complaints/">Information Regulator</a> about how HGO handles your personal information.</p>
       </section>
       <section className="request-card" id="contact">
@@ -120,8 +121,8 @@ export default async function PoliciesPage() {
           Mindalore, Krugersdorp<br />
           1739, South Africa
         </address>
-        <p>Email <a href="mailto:support@handymanonthego.co.za">support@handymanonthego.co.za</a><br />
-          Phone <a href="tel:+27605075446">+27 60 507 5446</a></p>
+        <p>Email <a href={supportEmailHref}>{supportEmail}</a><br />
+          Phone <a href={supportPhoneHref}>{supportPhone}</a></p>
       </section>
     </div>
   </main>;

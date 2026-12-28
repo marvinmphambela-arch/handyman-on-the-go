@@ -1,3 +1,4 @@
+import { supportEmail, supportEmailHref, supportPhone, supportPhoneHref } from "@/lib/support-contacts";
 import CoordinatorCaseActions from "./coordinator-case-actions";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -42,9 +43,6 @@ export default async function SupportPage({ searchParams }: {
   const loginHref = caseId ? `/login?supportCase=${caseId}` : "/login";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const email = process.env.HGO_SUPPORT_EMAIL?.trim();
-  const supportEmail = email && /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(email) ? email : null;
-
   if (!user && caseId) redirect(loginHref);
 
   if (!user) return <main className="request-page">
@@ -52,7 +50,7 @@ export default async function SupportPage({ searchParams }: {
       <h1>HGO support</h1>
       <p>Sign in to report an issue or follow up on a support case.</p>
       <div className="button-row"><Link href={loginHref} className="btn btn-orange">Sign in</Link><Link href="/forgot-password" className="btn btn-outline-dark">Reset password</Link></div>
-      {supportEmail && <p>Can’t sign in? Email <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.</p>}
+      <p>Can’t sign in? Email <a href={supportEmailHref}>{supportEmail}</a> or call <a href={supportPhoneHref}>{supportPhone}</a>.</p>
     </section></div>
   </main>;
 
@@ -142,7 +140,10 @@ export default async function SupportPage({ searchParams }: {
       {selected && <Link href="/support" className="back-link">{staff ? "Support queue" : "My cases"}</Link>}
     </div></header>
     <div className={`container request-shell ${styles.shell}`}>
-      <div className="request-heading"><h1>{staff ? "Support queue" : "HGO support"}</h1></div>
+      <div className="request-heading">
+        <h1>{staff ? "Support queue" : "HGO support"}</h1>
+        {!staff && <p>Email <a href={supportEmailHref}>{supportEmail}</a> or call <a href={supportPhoneHref}>{supportPhone}</a>.</p>}
+      </div>
       {detail?.error && <p className="form-error" role="alert">We couldn’t load this case. Try refreshing.</p>}
       {selected && <section className={`request-card ${styles.card}`}>
         <h2>{selected.subject}</h2>
