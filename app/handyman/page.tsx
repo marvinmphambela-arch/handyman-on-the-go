@@ -402,7 +402,7 @@ export default async function HandymanDashboard({ searchParams }: {
   <summary className="earnings-total-summary">
     <strong>Payout history</strong>
     <span className="earnings-summary-total">
-      Paid out R{paidEarnings.toLocaleString("en-ZA")}
+      R{paidEarnings.toLocaleString("en-ZA")}
       <small>{payouts.length} recent records</small>
     </span>
   </summary>
