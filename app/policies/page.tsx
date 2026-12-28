@@ -90,13 +90,21 @@ export default async function PoliciesPage() {
         <p>We use your account and contact details to manage sign-in and help you use HGO. We use job descriptions, photos, locations, offers and booking records to match requests with handymen and help customers manage their bookings. We use payment records and support messages to help resolve payment, booking and safety concerns.</p>
         <p>Handymen submit an identity document and verification selfie so HGO can check their identity. Customers and handymen can also upload a profile photo.</p>
 
+        <h3>Required and optional information</h3>
+        <p>We need your name, email address and phone number to create your account. To post a job, provide a description and confirm the job location. You can leave out job photos and private access instructions.</p>
+        <p>Handymen must submit an identity document and selfie to complete identity verification. Without verification, they cannot receive matching job requests or send offers. Handymen also need a profile photo to send offers. Customer profile photos are optional.</p>
+
         <h3>Who can see your information</h3>
         <p>We share booking information with the people involved in the booking. A handyman you book can see your customer profile photo during an active booking. Customers can see a handyman’s profile photo on offers and confirmed bookings.</p>
         <p>HGO stores identity documents and verification selfies in private storage. Authorised HGO staff access them to review verification. HGO uses service providers to host the platform and process platform payments.</p>
 
+        <h3>Processing outside South Africa</h3>
+        <p>HGO uses service providers to run the platform. If we transfer personal information outside South Africa, HGO must meet POPIA’s requirements for the transfer. Contact HGO Support to ask where your information is processed and what safeguards apply.</p>
+
         <h3>Retention and your requests</h3>
         <p>How long HGO keeps information depends on what it is used for, any open booking, dispute or safety concern, and any applicable legal or recordkeeping requirements. Customers can remove a profile photo from their account. Handymen can contact HGO Support to request a change or removal.</p>
         <p>To ask how long we hold your information, request access, correction or deletion, or ask us to review a verification decision, email <a href="mailto:support@handymanonthego.co.za">HGO Support</a>. Include the email address linked to your HGO account and describe your request.</p>
+        <p>You may also lodge a complaint with South Africa’s <a href="https://inforegulator.org.za/complaints/">Information Regulator</a> about how HGO handles your personal information.</p>
       </section>
       <section className="request-card" id="contact">
         <h2>Contact information</h2>
