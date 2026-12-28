@@ -120,6 +120,23 @@ for (const [label, engine, options] of configurations) {
       });
       assert.equal(gap, "20px");
     });
+    await check("notification alert styles provide space and a 44px target", async () => {
+      await page.goto(site);
+      const metrics = await page.evaluate(() => {
+        const box = document.createElement("div");
+        box.className = "device-alert-settings";
+        const button = document.createElement("button");
+        button.className = "btn btn-outline-dark";
+        button.textContent = "Allow device alerts";
+        box.append(button);
+        document.body.append(box);
+        const result = [getComputedStyle(box).marginBottom, button.getBoundingClientRect().height];
+        box.remove();
+        return result;
+      });
+      assert.equal(metrics[0], "16px");
+      assert.ok(metrics[1] >= 44, String(metrics[1]));
+    });
     await check("footer tagline is bold, readable and fits its viewport", async () => {
       await page.goto(site);
       const tagline = page.locator(".footer-tagline");
