@@ -1374,3 +1374,28 @@ h2.handyman-work-heading {
 .handyman-booking-address .review-row small { color: #52616c; }
 .handyman-previous-offers { display: flow-root; margin-top: 28px; }
 .handyman-workspace .handyman-previous-offers .handyman-work-heading { margin-top: 0; }
+
+.shared-notifications-toolbar { flex-wrap: wrap; }
+
+.shared-notifications-toolbar button {
+  min-height: 44px;
+  padding-inline: 8px;
+}
+
+.device-alert-settings {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.device-alert-settings .btn {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.device-alert-settings .form-hint {
+  margin: 0;
+  color: #52616c;
+}
