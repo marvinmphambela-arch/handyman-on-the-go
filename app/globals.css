@@ -1109,7 +1109,7 @@ a.support-safety-badge:hover {
 }
 .customer-offer .offer-decision-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   align-items: start;
   gap: 8px;
   margin-top: 12px;
@@ -1121,6 +1121,9 @@ a.support-safety-badge:hover {
 }
 .customer-offer .offer-decision-actions .btn {
   width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  line-height: 1.25;
 }
 .live-request-actions .btn-outline-dark,
 .customer-job-actions .btn-outline-dark {
