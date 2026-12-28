@@ -327,13 +327,13 @@ export default async function HandymanDashboard({ searchParams }: {
     <div><small>PLATFORM</small><b>R{Number(earningsSummary.week_platform_zar ?? 0).toLocaleString("en-ZA")}</b></div>
     <div><small>DIRECT</small><b>R{Number(earningsSummary.week_direct_zar ?? 0).toLocaleString("en-ZA")}</b></div>
   </div>
-  {weeklyDaily.some(day => Number(day.total_zar || 0) !== 0) ? <div className="earnings-chart">
+  <div className="earnings-chart">
     {weeklyDaily.map((day, index) => <div className="earnings-chart-day" key={day.day}>
       <small>R{Math.round(Number(day.total_zar || 0)).toLocaleString("en-ZA")}</small>
       <div title={`R${Number(day.total_zar || 0).toLocaleString("en-ZA")}`} className="earnings-chart-track"><span style={{height:`${Math.max(4,Number(day.total_zar || 0)/weeklyMax*72)}px`}} /></div>
       <small>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][index]}</small>
     </div>)}
-  </div> : <p className="form-hint earnings-empty-week">No earnings recorded this week.</p>}
+  </div>
   <details className="earnings-details earnings-daily-details">
     <summary>Daily breakdown</summary>
     {weeklyDaily.map(day => <div className="earnings-compact-row" key={day.day}>
