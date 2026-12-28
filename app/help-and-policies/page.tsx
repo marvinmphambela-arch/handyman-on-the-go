@@ -43,8 +43,8 @@ export default async function HelpAndPoliciesPage() {
         <Link href="/" className="back-link">Handyman on the Go home</Link>
       </div>
     </header>
-    <div className="container request-shell hgo-policies">
-      <div className="request-heading">
+    <div className="container request-shell hgo-policies" style={{ display: "grid", gap: 24 }}>
+      <div className="request-heading" style={{ marginBottom: 8 }}>
         <h1>Help &amp; Policies</h1>
         <p>Information for customers and service providers using Handyman on the Go.</p>
       </div>

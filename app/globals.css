@@ -1235,7 +1235,6 @@ a.support-safety-badge:hover {
 .hgo-policies .request-heading p { color: #52616c; }
 .hgo-policies h2 { font-size: clamp(1.4rem, 4vw, 1.75rem); font-weight: 750; margin-bottom: 12px; }
 .hgo-policies h3 { font-size: 1.125rem; font-weight: 700; margin-top: 20px; }
-.hgo-policies > .request-card + .request-card { margin-top: 24px; }
 .hgo-policies section[id] { scroll-margin-top: 24px; }
 .hgo-policies a:not(.back-link), .profile-photo-settings .form-hint a { text-decoration: underline; text-underline-offset: 3px; }
 .policy-contents li + li { margin-top: 8px; }
