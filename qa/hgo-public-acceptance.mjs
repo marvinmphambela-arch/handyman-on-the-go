@@ -150,6 +150,22 @@ for (const [label, engine, options] of configurations) {
       assert.equal(style.size, "16px");
       assert.ok(style.weight >= 700 && style.fits, JSON.stringify(style));
     });
+    await check("shared dashboard styles separate cards and clarify section text", async () => {
+      await page.goto(site);
+      const metrics = await page.evaluate(() => {
+        const stack = document.createElement("div");
+        stack.className = "dashboard-stack";
+        stack.innerHTML = '<div class="section-heading"><h2>Profile</h2></div><section class="request-card"><p class="form-hint">Profile details</p></section><section class="request-card"><button class="btn">Edit profile</button></section>';
+        document.body.append(stack);
+        const cards = stack.querySelectorAll(".request-card");
+        const heading = getComputedStyle(stack.querySelector("h2"));
+        const hint = getComputedStyle(stack.querySelector(".form-hint"));
+        const result = { gap: cards[1].getBoundingClientRect().top - cards[0].getBoundingClientRect().bottom, size: heading.fontSize, weight: heading.fontWeight, hintColor: hint.color };
+        stack.remove();
+        return result;
+      });
+      assert.deepEqual(metrics, { gap: 20, size: "20px", weight: "700", hintColor: "rgb(82, 97, 108)" });
+    });
     await check("keyboard can reach homepage sign in", async () => {
       await page.goto(site);
       let found = false;
