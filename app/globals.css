@@ -1232,6 +1232,7 @@ a.support-safety-badge:hover {
 .account-auth-form > button[type="submit"] { margin-top: 24px; }
 .profile-photo-settings { margin-top: 24px; }
 .profile-photo-settings .profile-photo-upload { margin-bottom: 16px; max-width: 100%; }
+.hgo-policies .request-heading p { color: #52616c; }
 .hgo-policies h2 { font-size: clamp(1.4rem, 4vw, 1.75rem); font-weight: 750; margin-bottom: 12px; }
 .hgo-policies h3 { font-size: 1.125rem; font-weight: 700; margin-top: 20px; }
 .hgo-policies > .request-card + .request-card { margin-top: 24px; }
