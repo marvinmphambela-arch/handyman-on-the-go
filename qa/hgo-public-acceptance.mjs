@@ -184,6 +184,13 @@ for (const [label, engine, options] of configurations) {
       assert.equal(styles.below, options.viewport.width <= 420);
       assert.ok(styles.fits, "earnings total overflows the viewport");
     });
+    await check("Privacy Policy is published and listed in Policies", async () => {
+      await page.goto(site + "/policies#privacy");
+      const privacy = page.locator("section#privacy");
+      await privacy.getByRole("heading", { name: "Privacy Policy", exact: true }).waitFor({ state: "visible", timeout: 15000 });
+      assert.equal(await page.getByRole("link", { name: "Privacy Policy", exact: true }).getAttribute("href"), "#privacy");
+      assert.equal(await privacy.getByRole("link", { name: "Information Regulator", exact: true }).getAttribute("href"), "https://inforegulator.org.za/complaints/");
+    });
     await check("keyboard can reach homepage sign in", async () => {
       await page.goto(site);
       let found = false;
