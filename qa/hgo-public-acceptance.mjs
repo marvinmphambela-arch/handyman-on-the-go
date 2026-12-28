@@ -101,6 +101,21 @@ for (const [label, engine, options] of configurations) {
       const sizes = await page.locator(".value-grid small, .partner-cta p").evaluateAll(nodes => nodes.map(x => getComputedStyle(x).fontSize));
       assert.equal(new Set(sizes).size, 1, sizes.join(", "));
     });
+    await check("signed-in job card spacing styles are served by production", async () => {
+      await page.goto(site);
+      const gap = await page.evaluate(() => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "handyman-workspace";
+        const list = document.createElement("div");
+        list.className = "job-list";
+        wrapper.append(list);
+        document.body.append(wrapper);
+        const gap = getComputedStyle(list).rowGap;
+        wrapper.remove();
+        return gap;
+      });
+      assert.equal(gap, "20px");
+    });
     await check("keyboard can reach homepage sign in", async () => {
       await page.goto(site);
       let found = false;
