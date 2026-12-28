@@ -26,7 +26,7 @@ for (const [label, engine, options] of configurations) {
         console.log(`FAIL ${label}: ${name}: ${error.message}`);
       }
     }
-    for (const path of ["/", "/login", "/signup?role=customer", "/signup?role=handyman", "/request", "/help-and-policies"]) {
+    for (const path of ["/", "/login", "/signup?role=customer", "/signup?role=handyman", "/request", "/help", "/policies", "/forgot-password"]) {
       await check(path + " loads without horizontal overflow", async () => {
         const response = await page.goto(site + path, { waitUntil: "domcontentloaded", timeout: 65000 });
         assert.ok(response?.ok(), "HTTP " + response?.status());
@@ -43,7 +43,7 @@ for (const [label, engine, options] of configurations) {
       }
     });
     await check("policy contents links and card spacing", async () => {
-      await page.goto(site + "/help-and-policies");
+      await page.goto(site + "/policies");
       const policies = page.locator(".hgo-policies:visible");
       await policies.locator(".request-card").last().waitFor({ state: "visible" });
       const result = await policies.evaluate(container => {
@@ -73,6 +73,33 @@ for (const [label, engine, options] of configurations) {
         assert.ok(labels.length && labels.every(Boolean));
       });
     }
+    await check("Help and Policies are separate", async () => {
+      await page.goto(site + "/help");
+      await page.getByRole("heading", { name: "Help", exact: true }).waitFor();
+      const footer = page.locator(".site-resources");
+      assert.equal(await footer.getByRole("link", { name: "Help", exact: true }).getAttribute("href"), "/help");
+      assert.equal(await footer.getByRole("link", { name: "Policies", exact: true }).getAttribute("href"), "/policies");
+      await page.goto(site + "/help-and-policies#pricing");
+      assert.equal(new URL(page.url()).pathname, "/policies");
+      assert.equal(new URL(page.url()).hash, "#pricing");
+    });
+    await check("password reset form gives the submit button space", async () => {
+      await page.goto(site + "/forgot-password");
+      const field = await page.getByRole("textbox", { name: "Email address" }).boundingBox();
+      const button = await page.getByRole("button", { name: "Send reset link" }).boundingBox();
+      assert.ok(field && button && button.y - field.y - field.height >= 23, "reset field and button gap below 24px");
+    });
+    await check("Services and How it works are visible and homepage supporting type matches", async () => {
+      await page.goto(site);
+      const header = page.locator("header");
+      for (const [name, anchor] of [["Services", "#services"], ["How it works", "#how"]]) {
+        const link = header.getByRole("link", { name, exact: true });
+        assert.ok(await link.isVisible(), name + " is hidden");
+        assert.equal(await link.getAttribute("href"), anchor);
+      }
+      const sizes = await page.locator(".value-grid small, .partner-cta p").evaluateAll(nodes => nodes.map(x => getComputedStyle(x).fontSize));
+      assert.equal(new Set(sizes).size, 1, sizes.join(", "));
+    });
     await check("keyboard can reach homepage sign in", async () => {
       await page.goto(site);
       let found = false;
@@ -86,7 +113,7 @@ for (const [label, engine, options] of configurations) {
       assert.ok(found, "Sign in not reached by Tab");
     });
     await check("policy page automated accessibility", async () => {
-      await page.goto(site + "/help-and-policies");
+      await page.goto(site + "/policies");
       const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
       assert.equal(violations.length, 0, violations.map(i => i.id + " " + i.nodes.map(n => n.target.join(" ") + " " + n.failureSummary).join("; ")).join(", "));
     });
