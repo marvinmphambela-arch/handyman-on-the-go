@@ -423,12 +423,12 @@ select:disabled { opacity: .65; cursor: not-allowed; }
 .customer-group-summary{display:flex;align-items:center;gap:14px;padding:19px 21px;cursor:pointer;list-style:none}
 .customer-group-summary::-webkit-details-marker{display:none}
 .customer-group-copy{display:grid;gap:5px;flex:1;min-width:0}
-.customer-group-copy strong{font-size:15px;color:var(--navy)}
-.customer-group-copy small{font-size:11px;color:var(--muted);line-height:1.5}
+.customer-group-copy strong{font-size:0.9375rem;line-height:1.4;color:var(--navy)}
+.customer-group-copy small{font-size:0.8125rem;color:#52616c;line-height:1.5}
 .customer-group-count{display:grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border-radius:20px;background:#fff1e6;color:#9b531e;font-size:11px;font-weight:800}
 .customer-group-chevron{font-size:21px;color:#c8793d;transition:transform .2s}
 .customer-job-group[open] .customer-group-chevron{transform:rotate(180deg)}
-.customer-group-content{display:grid;gap:12px;padding:0 14px 14px;border-top:1px solid #edf0ed}
+.customer-group-content{display:grid;gap:12px;padding:14px;border-top:1px solid #edf0ed}
 .customer-job-card{padding:20px 22px;box-shadow:none}
 .customer-job-topline{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .customer-job-title{font-size:19px;letter-spacing:-.45px;margin:12px 0 5px;color:var(--navy)}
@@ -449,7 +449,7 @@ select:disabled { opacity: .65; cursor: not-allowed; }
 .customer-job-details[open]>summary:after{content:"−"}
 .customer-job-detail-content{padding-top:10px}
 .customer-job-detail-content>.section-heading{margin-top:18px}
-@media(max-width:600px){.customer-group-summary{padding:16px;gap:10px}.customer-group-copy strong{font-size:13px}.customer-group-copy small{font-size:10px}.customer-group-content{padding:0 9px 9px}.customer-job-card{padding:17px 14px}.customer-job-title{font-size:17px}}
+@media(max-width:600px){.customer-group-summary{padding:16px;gap:10px}.customer-group-content{padding:12px 9px}.customer-job-card{padding:17px 14px}.customer-job-title{font-size:17px}}
 
 
 /* Handyman opportunity payment method badges */
@@ -1109,7 +1109,7 @@ a.support-safety-badge:hover {
 }
 .customer-offer .offer-decision-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   align-items: start;
   gap: 8px;
   margin-top: 12px;
@@ -1121,6 +1121,9 @@ a.support-safety-badge:hover {
 }
 .customer-offer .offer-decision-actions .btn {
   width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  line-height: 1.25;
 }
 .live-request-actions .btn-outline-dark,
 .customer-job-actions .btn-outline-dark {

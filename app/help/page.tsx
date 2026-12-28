@@ -42,7 +42,7 @@ export default function HelpPage() {
           <h2>Sign in or get support</h2>
           <p>Use <strong>Sign in</strong> on the homepage to return to your dashboard. If you can’t sign in, request a password reset or email HGO Support.</p>
           <p><Link href="/forgot-password">Reset my password</Link></p>
-          <p>For a booking issue, open the booking and choose <strong>Get help with this booking</strong> so the support request includes your booking.</p>
+          <p>For a booking issue, open the booking and choose <strong>Get help</strong> so the support request includes your booking.</p>
           <Link href="/support">Open HGO Support</Link>
           <p><a href="mailto:support@handymanonthego.co.za">Email HGO Support</a></p>
         </section>
