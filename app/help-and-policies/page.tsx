@@ -1,5 +1,10 @@
-import { permanentRedirect } from "next/navigation";
+import PoliciesPage, { metadata as policiesMetadata } from "../policies/page";
 
-export default function HelpAndPoliciesRedirect() {
-  permanentRedirect("/policies");
-}
+export const dynamic = "force-dynamic";
+
+export const metadata = {
+  ...policiesMetadata,
+  alternates: { canonical: "https://handymanonthego.co.za/policies" },
+};
+
+export default PoliciesPage;
