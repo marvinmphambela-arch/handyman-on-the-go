@@ -282,7 +282,7 @@ export default async function HandymanDashboard({ searchParams }: {
           </div>
           <div className="button-row customer-job-actions">
             {!booking.safety_review_pending && <Link href={`/support?safety=${booking.id}`} className="btn btn-safety">Safety concern</Link>}
-            <Link href={`/support?job=${booking.id}`} className="btn btn-navy">Get help with this booking</Link>
+            <Link href={`/support?job=${booking.id}`} className="btn btn-navy">Get help</Link>
           </div>
           <p className="privacy-note">This address is visible only because your offer was accepted for this booking. Keep it private.</p>
           {booking.safety_review_pending ? <p className="privacy-note">This booking is paused. Only HGO support can resume or cancel it.</p>
