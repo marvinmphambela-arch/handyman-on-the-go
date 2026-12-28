@@ -160,12 +160,12 @@ export default function HandymanProfileForm({ profile }: { profile: Profile | nu
 
   return <section className="request-card form-step handyman-profile-form">
     <div className="customer-profile-row">
-      <h2>Professional details</h2>
+      <h3>Professional details</h3>
       {isEditing
         ? <button className="btn btn-handyman-close" type="button" onClick={closeWithoutSaving}>Close</button>
         : <button className="btn btn-secondary" type="button" onClick={() => { setError(""); setMessage(""); setIsEditing(true); }}>Edit Profile</button>}
     </div>
-    {!isEditing && <p className="form-hint">Your professional details are saved. Select Edit Profile to make changes.</p>}
+    {!isEditing && <p className="form-hint">Update your services, service areas and contact details.</p>}
     {isEditing && <form className="form-step" onSubmit={save}>
     <label className="field-label" htmlFor="handyman-name">Full name</label>
     <input id="handyman-name" required maxLength={100} value={fullName} onChange={e=>setFullName(e.target.value)} />

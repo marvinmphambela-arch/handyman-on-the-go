@@ -1399,3 +1399,56 @@ h2.handyman-work-heading {
   margin: 0;
   color: #52616c;
 }
+
+.dashboard-stack {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  min-width: 0;
+}
+
+.dashboard-stack > * { min-width: 0; }
+
+.dashboard-stack > :is(.profile-photo-settings, .customer-job-groups, .earnings-balance-grid, .earnings-section-details) {
+  margin-block: 0;
+}
+
+.dashboard-stack > .section-heading { margin: 0; }
+
+.dashboard-stack > .section-heading h2 {
+  margin: 4px 0 0;
+  color: var(--navy);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.dashboard-stack > .section-heading .eyebrow { color: #8c4b25; }
+
+.handyman-profile-form .customer-profile-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.handyman-profile-form .customer-profile-row h3,
+.handyman-workspace .profile-photo-settings > h3 {
+  color: var(--navy);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.handyman-workspace .profile-photo-settings .form-hint { margin-top: 8px; }
+
+.handyman-workspace .earnings-daily-details { margin-top: 20px; }
+
+.handyman-workspace .earnings-chart-day > small {
+  font-size: .6875rem;
+  color: #52616c;
+}
+
+form.form-step > button[type="submit"] { margin-top: 24px; }

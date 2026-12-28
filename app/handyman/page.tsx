@@ -408,7 +408,7 @@ export default async function HandymanDashboard({ searchParams }: {
 </details>
         </>}
         profile={<>
-<div className="section-heading" id="my-profile"><div><div className="eyebrow">YOUR PROFILE</div><h2>Professional details</h2></div></div>
+<div className="section-heading" id="my-profile"><h2>Profile</h2></div>
       <ProfilePhotoSettings handymanId={user.id} />
       <HandymanProfileForm profile={profile} />
       {offersTransport && !vehicleError && <TransportVehicleForm handymanId={user.id} profile={vehicle as VehicleProfile | null} />}
