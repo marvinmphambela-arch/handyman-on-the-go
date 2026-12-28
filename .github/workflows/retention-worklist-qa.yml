@@ -20,7 +20,7 @@ jobs:
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: |
-          db() { docker exec -i "$DB_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1; }
+          db() { docker exec -i "$DB_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 "$@"; }
           db -c "create role anon; create role authenticated; create role service_role;"
           db < supabase/privacy_retention_worklist.sql
           db <<'SQL'
