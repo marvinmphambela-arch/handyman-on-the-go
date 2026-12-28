@@ -289,7 +289,8 @@ export default async function HandymanDashboard({ searchParams }: {
             : booking.status === "in_progress" ? <p className="success-note">Work is marked as in progress.</p> : booking.handyman_en_route_at ? <><p className="success-note">You marked yourself as on the way at {new Date(booking.handyman_en_route_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}.</p>{booking.handyman_arrived_at ? <p className="success-note">Waiting for the customer to confirm your arrival.</p> : <StartWorkButton jobId={booking.id} />}</> : <MarkEnRouteButton jobId={booking.id} />}
         </article>;
         })}</div>}
-      <div className="section-heading"><div><div className="eyebrow">PREVIOUS OFFERS</div><h2>Previous offers ({rejectedJobs.length})</h2></div></div>
+      <section aria-labelledby="previous-offers-heading" style={{ display: "grid", gap: 16, marginTop: 28 }}>
+        <h2 id="previous-offers-heading" style={{ fontSize: "1.25rem", fontWeight: 700 }}>Previous offers ({rejectedJobs.length})</h2>
       {rejectedJobs.length === 0 ? <section className="request-card"><p className="privacy-note">Jobs you decline will be listed here for your reference.</p></section> :
         <div className="job-list">{rejectedJobs.map(job => {
           const category = Array.isArray(job.service_categories) ? job.service_categories[0]?.name : job.service_categories?.name;
@@ -300,6 +301,7 @@ export default async function HandymanDashboard({ searchParams }: {
             <p className="privacy-note">Your previous offer was declined. If the job is still open, it also appears under New opportunities, where you can revise and resubmit your offer.</p>
           </article>;
         })}</div>}
+      </section>
         </>}
         cancellations={<>
 <div className="section-heading" id="cancellations"><div><div className="eyebrow">CANCELLATIONS</div><h2>Notifications ({notifications.length})</h2></div></div>
