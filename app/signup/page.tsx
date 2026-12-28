@@ -8,12 +8,15 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   const requestedRole = role === "customer" || role === "handyman" ? role : undefined;
 
   let launchCreditOpen = false;
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase.rpc("handyman_launch_credit_is_open");
-    launchCreditOpen = data === true;
-  } catch {
-    // The signup form can render while promotion status is unavailable.
+  if (requestedRole !== "customer") {
+    try {
+      const supabase = await createClient();
+      const { data } = await supabase.rpc("handyman_launch_credit_is_open")
+        .abortSignal(AbortSignal.timeout(2500));
+      launchCreditOpen = data === true;
+    } catch {
+      // The signup form can render while promotion status is unavailable.
+    }
   }
 
   return <AuthForm mode="signup" requestedRole={requestedRole} launchCreditOpen={launchCreditOpen} />;
