@@ -1321,3 +1321,54 @@ form.request-card > button[type="submit"] { margin-top: 24px; }
     white-space: nowrap;
   }
 }
+
+.handyman-workspace .job-list {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+}
+
+.handyman-workspace .handyman-work-heading {
+  margin: 24px 0 16px;
+}
+
+.handyman-work-heading h2,
+h2.handyman-work-heading {
+  margin-block: 4px 0;
+  color: var(--navy);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.handyman-work-heading .eyebrow,
+.handyman-workspace .job-list > .request-card > .eyebrow {
+  color: #8c4b25;
+  letter-spacing: .065em;
+}
+
+.handyman-workspace .job-list > .request-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.handyman-workspace .job-list > .request-card > h3 {
+  margin: 8px 0 12px;
+  color: var(--navy);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.handyman-booking-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: .8125rem;
+  color: #52616c;
+}
+
+.handyman-booking-address .review-row small { color: #52616c; }
+.handyman-previous-offers { display: flow-root; margin-top: 28px; }
+.handyman-workspace .handyman-previous-offers .handyman-work-heading { margin-top: 0; }
