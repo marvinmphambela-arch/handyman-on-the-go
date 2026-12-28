@@ -166,6 +166,24 @@ for (const [label, engine, options] of configurations) {
       });
       assert.deepEqual(metrics, { gap: 20, size: "20px", weight: "700", hintColor: "rgb(82, 97, 108)" });
     });
+    await check("earnings summaries fit and wrap at narrow widths", async () => {
+      await page.goto(site);
+      const styles = await page.evaluate(() => {
+        const details = document.createElement("details");
+        details.className = "earnings-details";
+        details.innerHTML = '<summary class="earnings-total-summary"><strong>Completed job earnings</strong><span class="earnings-summary-total">Direct payments R3 800<small>9 recent records</small></span></summary>';
+        document.body.append(details);
+        const summary = details.querySelector("summary");
+        const label = details.querySelector("strong").getBoundingClientRect();
+        const total = details.querySelector("span").getBoundingClientRect();
+        const result = { layout: getComputedStyle(summary).display, below: total.top >= label.bottom, fits: total.right <= document.documentElement.clientWidth + 1 };
+        details.remove();
+        return result;
+      });
+      assert.equal(styles.layout, "grid");
+      assert.equal(styles.below, options.viewport.width <= 420);
+      assert.ok(styles.fits, "earnings total overflows the viewport");
+    });
     await check("keyboard can reach homepage sign in", async () => {
       await page.goto(site);
       let found = false;
