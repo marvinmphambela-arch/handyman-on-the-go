@@ -98,8 +98,12 @@ for (const [label, engine, options] of configurations) {
         assert.ok(await link.isVisible(), name + " is hidden");
         assert.equal(await link.getAttribute("href"), anchor);
       }
-      const sizes = await page.locator(".value-grid small, .partner-cta p").evaluateAll(nodes => nodes.map(x => getComputedStyle(x).fontSize));
-      assert.equal(new Set(sizes).size, 1, sizes.join(", "));
+      const styles = await page.locator(".value-grid small, .partner-cta p, .step-grid p").evaluateAll(nodes => nodes.map(node => {
+        const style = getComputedStyle(node);
+        return style.fontSize + " " + style.color;
+      }));
+      assert.ok(styles.length >= 8, "expected all homepage supporting paragraphs");
+      assert.deepEqual([...new Set(styles)], ["13px rgb(82, 97, 108)"]);
     });
     await check("signed-in job card spacing styles are served by production", async () => {
       await page.goto(site);
