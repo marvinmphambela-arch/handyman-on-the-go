@@ -67,6 +67,7 @@ export default function ProfilePhotoSettings(props: { handymanId: string } | { c
     <p className="form-hint">{customer ? "Take or upload a clear photo of your face. Only your selected handyman can see it during an active booking. You can change or remove it anytime." : "Take or upload a clear photo of your face before you send offers. Customers can see it on your offers and confirmed bookings."}</p>
     <HandymanProfilePhoto key={revision} path={path} customer={customer} onPhotoLoaded={setHasPhoto} />
     {hasPhoto === true && !customer && <p>Your profile photo is locked. <Link href="/support">Contact support to change it</Link>.</p>}
+    <p className="form-hint"><Link href="/policies#privacy">How HGO handles profile photos</Link></p>
     {customer && hasPhoto && <div className="button-row"><button type="button" className="btn btn-outline-dark" disabled={busy} onClick={() => void save(true)}>Remove profile photo</button></div>}
     {hasPhoto !== null && (customer || !hasPhoto) && <>
       <label className="field-label" htmlFor="handyman-profile-photo">Choose a photo</label>
