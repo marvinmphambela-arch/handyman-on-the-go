@@ -93,14 +93,14 @@ export default function PushNotificationSettings() {
 
   if (!available) return null;
 
-  return <div>
+  return <div className="device-alert-settings">
     {enabled || permission === "denied" ? (
       <p className="form-hint">Manage device alerts in your device’s notification settings.</p>
     ) : (
-      <button type="button" className="btn btn-secondary" disabled={busy} onClick={update}>
+      <button type="button" className="btn btn-outline-dark" disabled={busy} onClick={update}>
         Allow device alerts
       </button>
     )}
-    {message && <p role="status">{message}</p>}
+    {message && <p className="form-hint" role="status">{message}</p>}
   </div>;
 }
