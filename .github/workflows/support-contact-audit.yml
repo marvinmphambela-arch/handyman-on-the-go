@@ -1,0 +1,16 @@
+name: Audit HGO support contacts
+on:
+  push:
+    branches: [qa/hgo-support-contact-audit]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate public contact references
+        run: |
+          git grep -nE 'mailto:|tel:|wa\.me|HGO_SUPPORT_EMAIL|support@' -- app components lib public supabase ':!*.svg' ':!*.map' | cut -d: -f1-2 | sort -u
+          git grep -hoE 'mailto:[A-Za-z0-9_.+@-]+|tel:\+?[0-9]+|support@[A-Za-z0-9.-]+' -- app components lib public supabase ':!*.svg' ':!*.map' | sort -u
