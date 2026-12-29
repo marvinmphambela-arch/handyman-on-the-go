@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import CaseForm from "./case-form";
 import styles from "./support.module.css";
 
+export const metadata = { title: "Support | Handyman on the Go" };
+
 const statuses = { open: "Open", awaiting_customer: "Awaiting your reply", resolved: "Resolved" };
 const categories = { booking: "Booking", payment: "Payment", payout: "Payout", account: "Account", other: "Other", safety: "Safety concern" };
 const pageSize = 25;
@@ -45,14 +47,34 @@ export default async function SupportPage({ searchParams }: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user && caseId) redirect(loginHref);
 
-  if (!user) return <main className="request-page">
-    <div className="container request-shell"><section className="request-card">
-      <h1>HGO support</h1>
-      <p>Sign in to report an issue or follow up on a support case.</p>
-      <div className="button-row"><Link href={loginHref} className="btn btn-orange">Sign in</Link><Link href="/forgot-password" className="btn btn-outline-dark">Reset password</Link></div>
-      <p>Can’t sign in? Email <a href={supportEmailHref}>{supportEmail}</a> or call <a href={supportPhoneHref}>{supportPhone}</a>.</p>
-    </section></div>
-  </main>;
+  if (!user) return (
+    <main className="request-page">
+      <header className="request-nav">
+        <div className="container request-nav-inner">
+          <Link href="/" className="back-link">Handyman on the Go home</Link>
+          <Link href="/help" className="back-link">Help</Link>
+        </div>
+      </header>
+      <div className="container request-shell">
+        <div className="request-heading">
+          <h1>HGO support</h1>
+          <p>Sign in to report an issue or follow up on a support case.</p>
+        </div>
+        <section className={`request-card ${styles.guestCard}`}>
+          <div className="button-row">
+            <Link href={loginHref} className="btn btn-orange">Sign in</Link>
+            <Link href="/forgot-password" className="btn btn-outline-dark">Reset password</Link>
+          </div>
+          <h2>Can’t sign in?</h2>
+          <p>Email or call us for help with your account.</p>
+          <div className={styles.contactLinks}>
+            <a href={supportEmailHref}>{supportEmail}</a>
+            <a href={supportPhoneHref}>{supportPhone}</a>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
 
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
   const admin = profile?.role === "admin";
@@ -142,7 +164,7 @@ export default async function SupportPage({ searchParams }: {
     <div className={`container request-shell ${styles.shell}`}>
       <div className="request-heading">
         <h1>{staff ? "Support queue" : "HGO support"}</h1>
-        {!staff && <p>Email <a href={supportEmailHref}>{supportEmail}</a> or call <a href={supportPhoneHref}>{supportPhone}</a>.</p>}
+        {!staff && <p className={styles.contactLinks}>Email <a href={supportEmailHref}>{supportEmail}</a> or call <a href={supportPhoneHref}>{supportPhone}</a>.</p>}
       </div>
       {detail?.error && <p className="form-error" role="alert">We couldn’t load this case. Try refreshing.</p>}
       {selected && <section className={`request-card ${styles.card}`}>

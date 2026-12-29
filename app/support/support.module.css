@@ -1,3 +1,35 @@
+.guestCard {
+  max-width: 520px;
+  margin-inline: auto;
+}
+
+.guestCard h2 {
+  margin: 24px 0 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.contactLinks a {
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.guestCard .contactLinks {
+  display: grid;
+  justify-items: start;
+  margin-top: 8px;
+}
+
+.guestCard .contactLinks a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+}
+
 .shell > .card + .card {
   margin-top: 20px;
 }

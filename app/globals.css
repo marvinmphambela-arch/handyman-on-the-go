@@ -1048,6 +1048,12 @@ a.support-safety-badge:hover {
   background: #10283d;
   color: #fff;
 }
+.modern-request .progress-step:not(.active),
+.modern-request .field-meta,
+.modern-request .urgency-option small,
+.modern-request .upload-box small {
+  color: #52616c;
+}
 .modern-live-request .job-radar-card {
   background: #10283d;
 }
@@ -1234,12 +1240,31 @@ a.support-safety-badge:hover {
 .service-card-photo:focus-visible { outline: 3px solid #a84f0c; outline-offset: 3px; }
 
 form.request-card > button[type="submit"] { margin-top: 24px; }
+.account-auth-form .form-hint { margin: 16px 0 0; }
+.account-auth-form .form-hint a {
+  display: inline-block;
+  padding-block: 6px;
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .profile-photo-settings { margin-top: 24px; }
 .profile-photo-settings .profile-photo-upload { margin-bottom: 16px; max-width: 100%; }
-.hgo-policies .request-heading p { color: #52616c; }
+.request-heading > p { color: #52616c; }
+.request-heading > .eyebrow { color: #8c4b25; }
+.hgo-policies { overflow-wrap: anywhere; }
 .hgo-policies h2 { font-size: clamp(1.4rem, 4vw, 1.75rem); font-weight: 750; margin-bottom: 12px; }
 .hgo-policies h3 { font-size: 1.125rem; font-weight: 700; margin-top: 20px; }
 .hgo-policies section[id] { scroll-margin-top: 24px; }
+.hgo-policies section ol { list-style: decimal; padding-inline-start: 1.4em; }
+.hgo-policies section ul { list-style: disc; padding-inline-start: 1.4em; }
+.hgo-policies section li + li { margin-top: 8px; }
+.hgo-policies section > :is(p, ul, a):not(:first-child, h2 + *, h3 + *) {
+  display: block;
+  margin-top: 12px;
+}
 .hgo-policies a:not(.back-link), .profile-photo-settings .form-hint a { text-decoration: underline; text-underline-offset: 3px; }
 .policy-contents li + li { margin-top: 8px; }
 
@@ -1251,6 +1276,17 @@ form.request-card > button[type="submit"] { margin-top: 24px; }
 .hero-buttons { flex-wrap: wrap; }
 .hero-buttons .hero-handyman-link { border-color: #ffffff85; }
 .hero-buttons .hero-handyman-link:focus-visible { outline: 3px solid #ff9b42; outline-offset: 3px; }
+
+/* Keep the brighter brand orange on navy, with darker text on light surfaces. */
+.section .eyebrow,
+.section .text-link,
+.partner-cta .eyebrow,
+.step-grid span,
+.footer-brand .brand-accent,
+.footer-brand sup {
+  color: #a34a12;
+}
+.section h2 em { color: #c55c14; }
 
 .site-policy-footer {
   border-top: 1px solid #dce1df;
