@@ -1323,19 +1323,14 @@ form.request-card > button[type="submit"] { margin-top: 24px; }
   gap: 12px 24px;
 }
 
-.nav-links { gap: 8px; }
 .nav-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid #ffffff60;
-  border-radius: 8px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.nav-links a:hover { background: #ffffff16; }
 .nav-links a:focus-visible { outline: 2px solid #ff9b42; outline-offset: 3px; }
 
 @media (max-width: 760px) {
