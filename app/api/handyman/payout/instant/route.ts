@@ -144,7 +144,10 @@ export async function POST(request: Request) {
       // Existing requests above always recover against their saved recipient.
       recipientCode = await getOrCreatePayoutRecipient(admin, handymanId, isLive);
       if (!recipientCode) {
-        return NextResponse.json({ error: "Please save your payout bank details first." }, { status: 400 });
+        return NextResponse.json({
+          code: "payout_bank_required",
+          error: "Add your bank details to withdraw your earnings."
+        }, { status: 400 });
       }
 
       const { data: payout, error: payoutError } = bookingPayout

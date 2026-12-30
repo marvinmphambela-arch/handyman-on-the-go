@@ -13,6 +13,7 @@ export default function InstantWithdrawal({ availableAmount }: { availableAmount
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [bankDetailsRequired, setBankDetailsRequired] = useState(false);
 
   useEffect(() => {
     if (!confirming) setAmountInput(String(availableAmount));
@@ -33,6 +34,7 @@ export default function InstantWithdrawal({ availableAmount }: { availableAmount
   async function submit() {
     setError(null);
     setMessage(null);
+    setBankDetailsRequired(false);
     if (!amountIsValid) {
       setError("Enter a whole-rand amount greater than zero and no more than your available balance.");
       return;
@@ -49,7 +51,10 @@ export default function InstantWithdrawal({ availableAmount }: { availableAmount
         body: JSON.stringify({ amount_zar: selectedAmount })
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "We could not process the withdrawal.");
+      if (!response.ok) {
+        setBankDetailsRequired(data.code === "payout_bank_required");
+        throw new Error(data.error || "We could not process the withdrawal.");
+      }
       setConfirming(false);
       setMessage(data.transferStatus === "success"
         ? "Withdrawal successful. R" + zar(Number(data.netAmountZar)) + " sent."
@@ -133,8 +138,23 @@ export default function InstantWithdrawal({ availableAmount }: { availableAmount
           </div>
           <p className="withdraw-helper">Please check the amount and fee before confirming. Your payout will be sent to your saved bank account.</p>
           {error && <p className="error-note" role="alert">{error}</p>}
+          {bankDetailsRequired && (
+            <div className="button-row">
+              <button className="btn btn-outline-dark" type="button" aria-controls="payout-bank-settings" onClick={() => {
+                const settings = document.getElementById("payout-bank-settings");
+                if (!(settings instanceof HTMLDetailsElement)) return;
+                settings.open = true;
+                settings.querySelector("summary")?.focus({ preventScroll: true });
+                settings.scrollIntoView({ block: "start" });
+              }}>Add bank details</button>
+            </div>
+          )}
           <div className="withdraw-actions">
-            <button className="btn btn-outline-dark" type="button" onClick={() => setConfirming(false)} disabled={busy}>Back</button>
+            <button className="btn btn-outline-dark" type="button" onClick={() => {
+              setConfirming(false);
+              setError(null);
+              setBankDetailsRequired(false);
+            }} disabled={busy}>Back</button>
             <button className="btn btn-dark" type="button" onClick={submit} disabled={busy || !amountIsValid || fee >= selectedAmount}>
               {busy ? "Processing…" : "Confirm withdrawal"}
             </button>
