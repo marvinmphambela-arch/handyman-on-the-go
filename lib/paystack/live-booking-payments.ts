@@ -109,20 +109,30 @@ export async function initializeLiveBookingPayment(
   admin: AdminClient,
   input: CheckoutInput
 ) {
-  let recipientCode: string | null;
-  try {
-    recipientCode = await getOrCreatePayoutRecipient(admin, input.handymanId, true);
-  } catch {
-    return NextResponse.json({ error: "This handyman’s payout account could not be verified. Please contact HGO support." }, { status: 409 });
-  }
-
-  const { data: attempt, error } = await admin.rpc("reserve_live_booking_checkout", {
+  const reservation = {
     p_job_id: input.jobId,
     p_customer_id: input.customerId,
     p_handyman_id: input.handymanId,
-    p_amount_zar: input.amountZar,
-    p_recipient_code: recipientCode ?? null
-  });
+    p_amount_zar: input.amountZar
+  };
+  let { data: attempt, error } = await admin.rpc("reserve_live_booking_checkout", reservation);
+  if (error?.code === "PGRST202") {
+    // Support the existing RPC during deployment, before its bank argument becomes optional.
+    const unavailable = "Platform Payment is temporarily unavailable for this booking. Try again or use Get help.";
+    let recipientCode: string | null;
+    try {
+      recipientCode = await getOrCreatePayoutRecipient(admin, input.handymanId, true);
+    } catch {
+      return NextResponse.json({ error: unavailable }, { status: 503 });
+    }
+    ({ data: attempt, error } = await admin.rpc("reserve_live_booking_checkout", {
+      ...reservation,
+      p_recipient_code: recipientCode
+    }));
+    if (!error && attempt?.outcome === "ineligible" && !recipientCode) {
+      return NextResponse.json({ error: unavailable }, { status: 503 });
+    }
+  }
   if (error) throw error;
   if (attempt.outcome === "paid") return NextResponse.json({ alreadyPaid: true });
   if (attempt.outcome === "review") {
@@ -130,7 +140,7 @@ export async function initializeLiveBookingPayment(
   }
   if (attempt.outcome === "ineligible") {
     return NextResponse.json({
-      error: recipientCode ? "This booking is no longer eligible for checkout." : "This handyman needs to set up their payout account before you can pay."
+      error: "This booking is no longer eligible for checkout."
     }, { status: 409 });
   }
   if (attempt.reference?.startsWith(pilotRetryPrefix)) return paymentReview();

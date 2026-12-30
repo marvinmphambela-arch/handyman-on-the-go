@@ -416,7 +416,7 @@ export default async function HandymanDashboard({ searchParams }: {
   </div>)}
 </details>
 
-<details className="earnings-details earnings-section-details">
+<details className="earnings-details earnings-section-details" id="payout-bank-settings">
   <summary>Bank account &amp; payout settings</summary>
   <HandymanBankAccountForm />
   <p className="privacy-note">Weekly payouts are scheduled for Monday. Your bank details are stored securely.</p>
