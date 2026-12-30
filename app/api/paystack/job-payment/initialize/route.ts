@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { livePayoutPilot } from "@/lib/paystack/live-payout-pilot";
 import { liveBookingPayoutsEnabled } from "@/lib/paystack/live-booking-config";
-import { initializeLiveBookingPayment } from "@/lib/paystack/live-booking-payments";
+import { initializeLiveBookingPayment, initializePilotBookingPayment } from "@/lib/paystack/live-booking-payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -21,7 +21,8 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const jobId = typeof body.jobId === "string" ? body.jobId : "";
+    const jobId = typeof body?.jobId === "string" ? body.jobId : "";
+    const checkOnly = body?.checkOnly === true;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) {
       return NextResponse.json({ error: "A valid job is required." }, { status: 400 });
     }
@@ -63,6 +64,9 @@ export async function POST(request: Request) {
     if (job.status !== "in_progress") {
       return NextResponse.json({ error: "Payment can only be started after the job is in progress." }, { status: 409 });
     }
+    if (live && job.payment_method !== "platform") {
+      return NextResponse.json({ error: "This booking needs Platform Payment to use Paystack checkout." }, { status: 409 });
+    }
 
     const { data: acceptedOffer, error: offerError } = await admin.from("job_offers")
       .select("handyman_id, amount_zar")
@@ -74,12 +78,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "The accepted handyman offer could not be verified." }, { status: 409 });
     }
 
-    if (generalLiveCheckout) {
+    if (generalLiveCheckout && !checkOnly) {
       if (request.headers.get("origin") !== new URL(siteUrl).origin) {
         return NextResponse.json({ error: "Open your booking on the HGO website to pay." }, { status: 403 });
-      }
-      if (job.payment_method !== "platform") {
-        return NextResponse.json({ error: "This booking needs Platform Payment to use Paystack checkout." }, { status: 409 });
       }
       return await initializeLiveBookingPayment(admin, {
         jobId, customerId: user.id, handymanId: acceptedOffer.handyman_id, amountZar: acceptedOffer.amount_zar,
@@ -92,27 +93,41 @@ export async function POST(request: Request) {
     }
 
     const { data: paidPayment, error: paidLookupError } = await admin.from("customer_job_payments")
-      .select("id")
+      .select("customer_id, handyman_id, amount_zar, currency")
       .eq("job_id", jobId)
       .eq("status", "paid")
       .maybeSingle();
     if (paidLookupError) throw paidLookupError;
-    if (paidPayment) return NextResponse.json({ alreadyPaid: true });
-
-    if (!live) {
-      // Supersede older unfinished test attempts.
-      const { error: abandonError } = await admin.from("customer_job_payments")
-        .update({ status: "abandoned", updated_at: new Date().toISOString() })
-        .eq("job_id", jobId)
-        .like("payment_reference", "hgo\\_job\\_%")
-        .eq("status", "pending");
-      if (abandonError) throw abandonError;
+    if (paidPayment) {
+      if (
+        paidPayment.customer_id !== user.id || paidPayment.handyman_id !== acceptedOffer.handyman_id
+        || paidPayment.amount_zar !== acceptedOffer.amount_zar || paidPayment.currency !== "ZAR"
+      ) {
+        return NextResponse.json({ error: "An earlier payment needs review. Use Get help on this booking.", paymentStatus: "review" }, { status: 409 });
+      }
+      return NextResponse.json({ alreadyPaid: true });
     }
 
+    if (pilot) {
+      return await initializePilotBookingPayment(admin, {
+        jobId: job.id, customerId: user.id, handymanId: acceptedOffer.handyman_id, amountZar: acceptedOffer.amount_zar,
+        email: user.email, siteUrl, secret, checkOnly
+      });
+    }
+    if (checkOnly) {
+      return NextResponse.json({ paymentStatus: "ready", message: "HGO has no confirmed payment yet. Select Pay with Paystack to open checkout." });
+    }
+
+    // Supersede older unfinished test attempts.
+    const { error: abandonError } = await admin.from("customer_job_payments")
+      .update({ status: "abandoned", updated_at: new Date().toISOString() })
+      .eq("job_id", jobId)
+      .like("payment_reference", "hgo\\_job\\_%")
+      .eq("status", "pending");
+    if (abandonError) throw abandonError;
+
     const paymentId = randomUUID();
-    // The unique database reference limits the live pilot to one checkout attempt.
-    const reference = live ? `hgo_live_${jobId.replaceAll("-", "")}`
-      : `hgo_job_${jobId.replaceAll("-", "").slice(0, 12)}_${Date.now()}_${randomUUID().replaceAll("-", "").slice(0, 8)}`;
+    const reference = `hgo_job_${jobId.replaceAll("-", "").slice(0, 12)}_${Date.now()}_${randomUUID().replaceAll("-", "").slice(0, 8)}`;
     const { error: insertError } = await admin.from("customer_job_payments").insert({
       id: paymentId,
       job_id: jobId,
@@ -125,11 +140,6 @@ export async function POST(request: Request) {
     });
     if (insertError?.code === "HG002") {
       return NextResponse.json({ error: "This booking is under review. Contact HGO support." }, { status: 409 });
-    }
-    if (live && insertError?.code === "23505") {
-      return NextResponse.json({
-        error: "The pilot checkout has already been started. Check its status before trying again.",
-      }, { status: 409 });
     }
     if (insertError) throw insertError;
 
