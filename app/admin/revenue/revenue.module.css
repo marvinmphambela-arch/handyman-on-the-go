@@ -65,6 +65,15 @@
   font-weight: 700;
 }
 
+.checkoutChecks code,
+.pilotJob {
+  overflow-wrap: anywhere;
+}
+
+.checkoutChecks dd {
+  font-size: 1rem;
+}
+
 .tableWrap {
   overflow-x: auto;
 }

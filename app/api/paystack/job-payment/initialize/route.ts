@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { livePayoutPilot } from "@/lib/paystack/live-payout-pilot";
-import { liveBookingPayoutsEnabled } from "@/lib/paystack/live-booking-config";
+import { liveBookingSettings } from "@/lib/paystack/live-booking-config";
 import { initializeLiveBookingPayment, initializePilotBookingPayment } from "@/lib/paystack/live-booking-payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -29,18 +29,15 @@ export async function POST(request: Request) {
     }
 
     const secret = process.env.PAYSTACK_SECRET_KEY;
-    const live = secret?.startsWith("sk_live_") === true;
-    const pilotJobId = process.env.PAYSTACK_LIVE_PILOT_JOB_ID;
-    const generalLiveCheckout = liveBookingPayoutsEnabled()
-      && process.env.PAYSTACK_LIVE_BOOKING_PAYMENTS_ENABLED === "true"
-      && jobId !== pilotJobId;
+    const { livePaymentKey: live, liveTransferKey, pilotJobId, checkoutEnabled } = liveBookingSettings();
+    const generalLiveCheckout = checkoutEnabled && jobId !== pilotJobId;
     const pilot = live && !generalLiveCheckout ? livePayoutPilot() : null;
     const pilotChargeZar = Number(process.env.PAYSTACK_LIVE_PILOT_CHARGE_ZAR);
     if (generalLiveCheckout && !user.email_confirmed_at) {
       return NextResponse.json({ error: "Confirm your email address before paying." }, { status: 403 });
     }
     if (live && !generalLiveCheckout && (
-      !pilot || !process.env.PAYSTACK_TRANSFER_SECRET_KEY?.startsWith("sk_live_")
+      !pilot || !liveTransferKey
       || jobId !== pilotJobId || !user.email_confirmed_at
       || !Number.isSafeInteger(pilotChargeZar) || pilotChargeZar <= 0
     )) {
