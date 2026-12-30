@@ -99,6 +99,38 @@
   white-space: pre-wrap;
 }
 
+.screenshotField {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  margin-block: 16px;
+}
+
+.screenshotField :global(.field-label),
+.card .screenshotField :global(.form-hint) {
+  margin: 0;
+}
+
+.screenshotField input {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 1rem;
+}
+
+.screenshotField button {
+  justify-self: start;
+}
+
+.screenshotField button,
+.screenshotLink {
+  min-height: 44px;
+}
+
+.screenshotLink {
+  max-width: 100%;
+  margin-top: 12px;
+}
+
 .priorityCard {
   border-color: #e9b4ac;
 }

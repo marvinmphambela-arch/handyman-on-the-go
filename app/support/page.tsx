@@ -13,6 +13,14 @@ const categories = { booking: "Booking", payment: "Payment", payout: "Payout", a
 const pageSize = 25;
 const safetyPreviewSize = 5;
 
+type SupportMessage = {
+  id: string;
+  from_support: boolean;
+  body: string;
+  created_at: string;
+  screenshot_path?: string | null;
+};
+
 function elapsedLabel(time: string) {
   const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(time)) / 60_000));
   if (minutes < 1) return "Paused just now";
@@ -96,8 +104,12 @@ export default async function SupportPage({ searchParams }: {
   const labelStatus = (value: keyof typeof statuses) =>
     staff && value === "awaiting_customer" ? "Awaiting customer or handyman" : statuses[value];
 
-  const detail = caseId ? await supabase.from("support_cases")
-    .select("id, subject, category, status, job_id, payout_id, requester_id").eq("id", caseId).maybeSingle() : null;
+  const [detail, screenshotAccess] = await Promise.all([
+    caseId ? supabase.from("support_cases")
+      .select("id, subject, category, status, job_id, payout_id, requester_id").eq("id", caseId).maybeSingle() : null,
+    caseId || (!staff && !safetyJobId) ? supabase.from("support_messages").select("screenshot_path").limit(0) : null
+  ]);
+  const screenshotsEnabled = screenshotAccess?.error === null;
   if (caseId && !detail?.error && !detail?.data) return <main className="request-page">
     <div className="container request-shell"><section className="request-card">
       <h1>Support case unavailable</h1>
@@ -111,8 +123,11 @@ export default async function SupportPage({ searchParams }: {
   const selected = detail?.data;
   const [{ data: messages, error: messageError }, { data: context }] = selected
     ? await Promise.all([
-      supabase.from("support_messages").select("id, from_support, body, created_at").eq("case_id", selected.id)
-        .order("created_at", { ascending: true }).order("id", { ascending: true }),
+      supabase.from("support_messages").select(screenshotsEnabled
+        ? "id, from_support, body, created_at, screenshot_path"
+        : "id, from_support, body, created_at").eq("case_id", selected.id)
+        .order("created_at", { ascending: true }).order("id", { ascending: true })
+        .overrideTypes<SupportMessage[], { merge: false }>(),
       supabase.rpc("get_support_case_context", { p_case_id: selected.id }).maybeSingle()
     ])
     : [{ data: null, error: null }, { data: null }];
@@ -207,8 +222,12 @@ export default async function SupportPage({ searchParams }: {
           <strong>{message.from_support ? "HGO support" : staff ? "Requester" : "You"}</strong>
           <p className="form-hint"><time dateTime={message.created_at}>{timeLabel(message.created_at)}</time></p>
           <p className={styles.messageBody}>{message.body}</p>
+          {message.screenshot_path &&
+            <a className={`btn btn-outline-dark ${styles.screenshotLink}`} href={`/api/support/screenshots/${message.id}`}
+              target="_blank" rel="noopener noreferrer">View screenshot</a>}
         </article>)}</div>
         {!messageError && (!coordinator || selected.status !== "resolved") && <CaseForm key={selected.id} admin={admin} coordinator={coordinator} caseId={selected.id}
+          canAttachScreenshot={screenshotsEnabled && !staff && selected.category !== "safety" && selected.requester_id === user.id}
           activeSafetyReview={selected.category === "safety" && selected.status !== "resolved"}
           closedSafetyReview={selected.category === "safety" && selected.status === "resolved"} />}
       </section>}
@@ -218,7 +237,7 @@ export default async function SupportPage({ searchParams }: {
           {safetyJobId && <p className="privacy-note">Move somewhere safe before sending this report. If you’re in immediate danger, contact emergency services. Your report goes to HGO support and pauses the booking for review. The other party sees the booking status.</p>}
           {jobId && !safetyJobId && <p className="form-hint">This case will be linked to the booking you opened it from.</p>}
           {payoutId && <p className="form-hint">This case will be linked to the selected payout.</p>}
-          <CaseForm admin={false} jobId={jobId} payoutId={payoutId} safetyJobId={safetyJobId} />
+          <CaseForm admin={false} jobId={jobId} payoutId={payoutId} safetyJobId={safetyJobId} canAttachScreenshot={screenshotsEnabled && !safetyJobId} />
         </section>}
         {staff && <section className={`request-card ${styles.card} ${safetyCount > 0 ? styles.priorityCard : ""}`}>
           <h2>Active safety concerns{!safetyResult.error && ` (${safetyCount})`}</h2>
