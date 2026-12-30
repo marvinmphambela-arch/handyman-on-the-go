@@ -20,7 +20,12 @@ function isValidSouthAfricanPhone(value: string) {
   return /^(?:0[1-8]\d{8}|\+27[1-8]\d{8})$/.test(compact);
 }
 
-export default function AuthForm({ mode, requestedRole, launchCreditOpen = false }: { mode: Mode; requestedRole?: Role; launchCreditOpen?: boolean }) {
+export default function AuthForm({ mode, requestedRole, launchCreditOpen = false, referralCode }: {
+  mode: Mode;
+  requestedRole?: Role;
+  launchCreditOpen?: boolean;
+  referralCode?: string;
+}) {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [selectedRole, setRole] = useState<Role>("customer");
@@ -61,7 +66,12 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
           email: normalizedEmail, password,
           options: {
             emailRedirectTo: callbackUrl.toString(),
-            data: { full_name: fullName.trim(), phone: phone.trim(), role }
+            data: {
+              full_name: fullName.trim(),
+              phone: phone.trim(),
+              role,
+              ...(role === "handyman" && referralCode ? { handyman_referral_code: referralCode } : {}),
+            }
           }
         });
         if (isAuthRetryableFetchError(authError) || authError?.status === 504 || authError?.code === "request_timeout") {
@@ -107,6 +117,9 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
             The first 500 new handymen to sign up and confirm their email get R100 in Access Wallet credit
             after HGO verifies their identity. Use the credit towards HGO service fees on completed jobs.
           </p>
+        )}
+        {mode === "signup" && referralCode && (
+          <p className="privacy-note">You’re using a handyman referral link. HGO uses sign-up, verification and booking progress to track referral rewards.</p>
         )}
         <label className="field-label" htmlFor="email">Email address</label><input id="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} />
         <label className="field-label" htmlFor="password">Password</label>

@@ -3,9 +3,13 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-export default async function SignupPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
-  const { role } = await searchParams;
+export default async function SignupPage({ searchParams }: {
+  searchParams: Promise<{ role?: string; ref?: string | string[] }>;
+}) {
+  const { role, ref } = await searchParams;
   const requestedRole = role === "customer" || role === "handyman" ? role : undefined;
+  const referralCode = requestedRole === "handyman" && typeof ref === "string"
+    && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ref) ? ref : undefined;
 
   let launchCreditOpen = false;
   if (requestedRole !== "customer") {
@@ -19,5 +23,10 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
     }
   }
 
-  return <AuthForm mode="signup" requestedRole={requestedRole} launchCreditOpen={launchCreditOpen} />;
+  return <AuthForm
+    mode="signup"
+    requestedRole={requestedRole}
+    launchCreditOpen={launchCreditOpen}
+    referralCode={referralCode}
+  />;
 }
