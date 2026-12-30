@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { liveBookingSettings } from "@/lib/paystack/live-booking-config";
 import { dateRange, labels, money, pageSize, reportTime, type RevenueReport } from "./report";
 import styles from "./revenue.module.css";
 
@@ -63,11 +64,32 @@ export default async function AdminRevenue({ searchParams }: { searchParams: Pro
   const totals = report?.totals;
   const launchCredit = launchCreditResult.data as LaunchCreditStatus | null;
   const referral = referralCampaignResult.data as ReferralCampaign | null;
+  const rollout = liveBookingSettings();
+  const checkoutChecks = [
+    ["PAYSTACK_LIVE_BOOKING_PAYMENTS_ENABLED", rollout.bookingPaymentsFlag ? "true" : "Set to true"],
+    ["PAYSTACK_LIVE_BOOKING_PAYOUTS_ENABLED", rollout.bookingPayoutsFlag ? "true" : "Set to true"],
+    ["PAYSTACK_SECRET_KEY", rollout.livePaymentKey ? "Live key detected" : "Live key required"],
+    ["PAYSTACK_TRANSFER_SECRET_KEY", rollout.liveTransferKey ? "Live key detected" : "Live key required"],
+  ];
+  const pilotJob = rollout.pilotJobId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(rollout.pilotJobId)
+    ? rollout.pilotJobId : null;
 
   return (
     <main className={`container ${styles.report}`}>
       <Link href="/admin" className="btn btn-outline-dark">Back to admin</Link>
       <h1>Platform revenue</h1>
+      <section className="request-card" id="live-booking-checkout">
+        <h2>Live booking checkout</h2>
+        <p>{rollout.checkoutEnabled
+          ? "Live checkout is enabled for eligible bookings."
+          : "Live checkout for eligible bookings is blocked. Check the Render settings below."}</p>
+        <dl className={`${styles.totals} ${styles.checkoutChecks}`}>
+          {checkoutChecks.map(([name, status]) => (
+            <div key={name}><dt><code>{name}</code></dt><dd>{status}</dd></div>
+          ))}
+        </dl>
+        {rollout.pilotJobId && <p className={styles.pilotJob}>Designated pilot booking <code>{pilotJob ?? "Check the booking ID in Render"}</code></p>}
+      </section>
       {query.launchCredit === "error" && <p className="form-error" role="alert">The sign-up promotion could not be started. Try again.</p>}
       {launchCredit && <section className="request-card">
         <h2>Handyman sign-up promotion</h2>
