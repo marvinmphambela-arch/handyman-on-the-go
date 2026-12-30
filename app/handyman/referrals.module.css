@@ -1,0 +1,63 @@
+.card,
+.share {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.card h3,
+.card h4,
+.card p,
+.totals {
+  margin: 0;
+}
+
+.state,
+.share label {
+  color: var(--navy);
+  font-weight: 650;
+}
+
+.linkControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.linkControls input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.75rem;
+}
+
+.totals > div {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+}
+
+.totals dd {
+  margin: 0.25rem 0 0;
+  font-weight: 700;
+}
+
+.activity {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  justify-content: space-between;
+  padding-block: 0.625rem;
+  border-bottom: 1px solid var(--line);
+}

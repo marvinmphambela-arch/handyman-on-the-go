@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { liveBookingPayoutsEnabled } from "@/lib/paystack/live-booking-config";
 import ProfilePhotoSettings from "./profile-photo-settings";
+import HandymanReferrals, { type ReferralDashboard } from "./referrals";
 import HandymanProfileForm from "./profile-form";
 import HandymanOfferForm from "./offer-form";
 import MarkEnRouteButton from "@/components/mark-en-route-button";
@@ -106,11 +107,13 @@ export default async function HandymanDashboard({ searchParams }: {
   if (!user) redirect("/login");
   const emailVerified = Boolean(user.email_confirmed_at);
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, role, phone, services, service_areas, years_experience, bio, available, verification_status")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile }, { data: referralDashboard }] = await Promise.all([
+    supabase.from("profiles")
+      .select("full_name, role, phone, services, service_areas, years_experience, bio, available, verification_status")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase.rpc("handyman_referral_dashboard").abortSignal(AbortSignal.timeout(3000))
+  ]);
 
   if (profile?.role !== "handyman") redirect("/account");
 
@@ -421,6 +424,7 @@ export default async function HandymanDashboard({ searchParams }: {
         </>}
         profile={<>
 <div className="section-heading" id="my-profile"><h2>Profile</h2></div>
+      {referralDashboard && <HandymanReferrals dashboard={referralDashboard as ReferralDashboard} />}
       <ProfilePhotoSettings handymanId={user.id} />
       <HandymanProfileForm profile={profile} />
       {offersTransport && !vehicleError && <TransportVehicleForm handymanId={user.id} profile={vehicle as VehicleProfile | null} />}

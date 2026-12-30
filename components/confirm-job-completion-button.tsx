@@ -32,12 +32,25 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
       p_payment_method: method
     });
 
-    setBusy(false);
     if (rpcError) {
+      setBusy(false);
       setError(rpcError.message || "We couldn't confirm completion. Please try again.");
       return;
     }
 
+    if (method === "platform") {
+      const referralRequest = new AbortController();
+      const timeout = setTimeout(() => referralRequest.abort(), 2500);
+      try {
+        await supabase.rpc("credit_referral_after_job", { p_job_id: jobId }).abortSignal(referralRequest.signal);
+      } catch {
+        // Eligible credits are checked again when the referrer opens their dashboard.
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    setBusy(false);
     router.replace(`/account/rating/${jobId}`);
   }
 

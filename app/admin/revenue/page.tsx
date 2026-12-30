@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateRange, labels, money, pageSize, reportTime, type RevenueReport } from "./report";
 import styles from "./revenue.module.css";
 
-type Query = { from?: string; through?: string; page?: string; launchCredit?: string };
+type Query = { from?: string; through?: string; page?: string; launchCredit?: string; referralBudget?: string };
 
 type LaunchCreditStatus = {
   starts_at: string | null;
@@ -12,12 +12,30 @@ type LaunchCreditStatus = {
   awarded_count: number;
   spent_zar: number;
 };
+type ReferralCampaign = {
+  starts_at: string | null;
+  budget_zar: number;
+  credited_zar: number;
+  participants: number;
+  referrals: number;
+};
 
 async function startLaunchCredit() {
   "use server";
   const supabase = await createClient();
   const { error } = await supabase.rpc("admin_start_handyman_launch_credit");
   redirect(error ? "/admin/revenue?launchCredit=error" : "/admin/revenue");
+}
+
+async function saveReferralBudget(formData: FormData) {
+  "use server";
+  const budget = formData.get("budget");
+  if (typeof budget !== "string" || !/^\d{1,10}$/.test(budget) || Number(budget) > 2147483647) {
+    redirect("/admin/revenue?referralBudget=error");
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_handyman_referral_budget", { p_budget_zar: Number(budget) });
+  redirect(`/admin/revenue?referralBudget=${error ? "error" : "saved"}#referral-pilot`);
 }
 
 export default async function AdminRevenue({ searchParams }: { searchParams: Promise<Query> }) {
@@ -34,15 +52,17 @@ export default async function AdminRevenue({ searchParams }: { searchParams: Pro
   const offset = (page - 1) * pageSize;
   const period = new URLSearchParams({ from, through }).toString();
   const invalidRange = from > through;
-  const [result, launchCreditResult] = await Promise.all([
+  const [result, launchCreditResult, referralCampaignResult] = await Promise.all([
     invalidRange ? null : supabase.rpc("admin_platform_revenue", {
       p_from: from, p_through: through, p_limit: pageSize, p_offset: offset
     }),
-    supabase.rpc("admin_handyman_launch_credit_status")
+    supabase.rpc("admin_handyman_launch_credit_status"),
+    supabase.rpc("admin_handyman_referral_status")
   ]);
   const report = result?.data as RevenueReport | null;
   const totals = report?.totals;
   const launchCredit = launchCreditResult.data as LaunchCreditStatus | null;
+  const referral = referralCampaignResult.data as ReferralCampaign | null;
 
   return (
     <main className={`container ${styles.report}`}>
@@ -62,6 +82,26 @@ export default async function AdminRevenue({ searchParams }: { searchParams: Pro
         {!launchCredit.starts_at && <form action={startLaunchCredit}>
           <button className="btn btn-orange" type="submit">Start sign-up promotion</button>
         </form>}
+      </section>}
+      {referral && <section className="request-card" id="referral-pilot">
+        <h2>Handyman referral pilot</h2>
+        <p>Each qualifying referral earns the referrer R50 in Access Wallet credit.</p>
+        <dl className={styles.totals}>
+          <div><dt>Handymen opted in</dt><dd>{referral.participants}</dd></div>
+          <div><dt>Referred sign-ups</dt><dd>{referral.referrals}</dd></div>
+          <div><dt>Credit issued</dt><dd>{money.format(referral.credited_zar)}</dd></div>
+          <div><dt>Credit available</dt><dd>{money.format(referral.budget_zar - referral.credited_zar)}</dd></div>
+        </dl>
+        {query.referralBudget === "error" && <p className="form-error" role="alert">Enter a budget that covers the credit already issued. The minimum to start is R50.</p>}
+        {query.referralBudget === "saved" && <p role="status">Referral budget saved.</p>}
+        <form className={styles.filters} action={saveReferralBudget}>
+          <label>Total credit budget (R)
+            <input name="budget" type="number" min={referral.starts_at ? referral.credited_zar : 50}
+              max={2147483647} step={1} defaultValue={referral.starts_at ? referral.budget_zar : undefined} required />
+          </label>
+          <button className="btn btn-orange" type="submit">{referral.starts_at ? "Save budget" : "Start referral pilot"}</button>
+        </form>
+        {referral.starts_at && <p>To pause new rewards, set the budget to the credit already issued.</p>}
       </section>}
       <form className={styles.filters} action="/admin/revenue" method="get">
         <label>From <input type="date" name="from" defaultValue={from} required /></label>
