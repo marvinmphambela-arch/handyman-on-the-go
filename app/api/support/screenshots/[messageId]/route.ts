@@ -14,7 +14,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ mes
   const { data: message } = await supabase.from("support_messages").select("screenshot_path").eq("id", messageId).maybeSingle();
   if (!message?.screenshot_path) return unavailable();
 
-  const { data: file } = await supabase.storage.from(supportScreenshotBucket).download(message.screenshot_path);
+  const { data: file } = await supabase.storage.from(supportScreenshotBucket).download(message.screenshot_path, {}, { cache: "no-store" });
   const format = file && await supportScreenshotFormat(file);
   if (!file || !format) return unavailable();
 

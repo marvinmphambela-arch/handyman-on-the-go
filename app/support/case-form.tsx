@@ -78,7 +78,8 @@ export default function CaseForm({ jobId, payoutId, caseId, admin, coordinator =
           return;
         }
         screenshotPath = `${user.id}/${screenshot.uploadId}.${format.extension}`;
-        const { error: uploadError } = await storage.upload(screenshotPath, screenshot.file, {
+        const image = screenshot.file.slice(0, screenshot.file.size, format.contentType);
+        const { error: uploadError } = await storage.upload(screenshotPath, image, {
           contentType: format.contentType,
           cacheControl: "0",
           upsert: false
