@@ -5,16 +5,22 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type PaymentMethod = "direct_eft" | "platform";
+type CheckoutState = "ready" | "check" | "resume" | "review";
 
 export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { jobId: string; paymentMethod: PaymentMethod }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [checkoutState, setCheckoutState] = useState<CheckoutState>("ready");
+  const [verified, setVerified] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
   const returnedJobId = searchParams.get("job_id");
   const paymentReturn = returnedJobId === jobId ? searchParams.get("job_payment") : null;
-  const paymentVerified = paymentReturn === "verified";
-  const paymentNeedsReview = ["duplicate", "refund_required"].includes(paymentReturn || "");
+  const paymentVerified = verified || paymentReturn === "verified";
+  const callbackNeedsReview = ["duplicate", "refund_required"].includes(paymentReturn || "");
+  const paymentNeedsReview = checkoutState === "review" || callbackNeedsReview;
+  const checking = checkoutState === "check";
 
   async function finishCompletion(method: PaymentMethod) {
     if (busy || paymentNeedsReview) return;
@@ -25,6 +31,7 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
 
     setBusy(true);
     setError("");
+    setMessage("");
 
     const supabase = createClient();
     const { error: rpcError } = await supabase.rpc("customer_confirm_job_completion", {
@@ -68,21 +75,27 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
 
     setBusy(true);
     setError("");
+    setMessage("");
     try {
       const response = await fetch("/api/paystack/job-payment/initialize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobId })
+        body: JSON.stringify({ jobId, checkOnly: checking })
       });
       const result = await response.json();
+      const state = result.paymentStatus;
+      if (state === "ready" || state === "check" || state === "resume" || state === "review") setCheckoutState(state);
       if (!response.ok) {
         setError(result.error || "We couldn't start the Paystack payment. Please try again.");
-        setBusy(false);
         return;
       }
       if (result.alreadyPaid) {
-        setBusy(false);
-        await finishCompletion("platform");
+        setVerified(true);
+        if (!checking) await finishCompletion("platform");
+        return;
+      }
+      if (typeof result.message === "string") {
+        setMessage(result.message);
         return;
       }
       if (typeof result.authorizationUrl !== "string") {
@@ -91,9 +104,19 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
       window.location.assign(result.authorizationUrl);
     } catch (paymentError) {
       setError(paymentError instanceof Error ? paymentError.message : "We couldn't start the Paystack payment.");
+    } finally {
       setBusy(false);
     }
   }
+
+  let actionLabel = "Confirm job completed";
+  if (paymentNeedsReview) actionLabel = "Payment needs review";
+  else if (paymentMethod === "platform" && !paymentVerified) {
+    actionLabel = checking ? "Check payment status"
+      : checkoutState === "resume" ? "Resume Paystack checkout" : "Pay with Paystack";
+  }
+  if (busy) actionLabel = checking ? "Checking payment…"
+    : paymentMethod === "platform" && !paymentVerified ? "Connecting to Paystack…" : "Confirming…";
 
   return (
     <section className="request-card">
@@ -112,7 +135,7 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
           Paystack has verified your payment. Please confirm that the work is complete to finish this job.
         </p>
       )}
-      {paymentNeedsReview && (
+      {callbackNeedsReview && (
         <p className="form-error" role="alert">
           Paystack received this payment, but it could not be applied to the job. Please contact support so the payment can be reviewed for a refund. Do not submit another payment or switch payment methods until support has reviewed it.
         </p>
@@ -123,12 +146,12 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
         </p>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button type="button" className="btn btn-orange" onClick={handleAction} disabled={busy || paymentNeedsReview}>
-        {busy
-          ? paymentMethod === "platform" && !paymentVerified ? "Connecting to Paystack..." : "Confirming..."
-          : paymentMethod === "platform" && !paymentVerified ? "Pay with Paystack"
-            : "Confirm job completed"}
-      </button>
+      {message && <p className="privacy-note" role="status">{message}</p>}
+      <div className="button-row" style={{ marginTop: 12 }}>
+        <button type="button" className="btn btn-orange" onClick={handleAction} disabled={busy || paymentNeedsReview}>
+          {actionLabel}
+        </button>
+      </div>
     </section>
   );
 }
