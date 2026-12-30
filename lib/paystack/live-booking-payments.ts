@@ -27,6 +27,9 @@ type CheckoutInput = {
 
 const paymentFields = "id, job_id, customer_id, handyman_id, amount_zar, currency, payment_reference, status";
 const reviewMessage = "An earlier payment needs review. Use Get help on this booking.";
+// Share the database's one-pending-live-checkout constraint while keeping pilot
+// receipts on the legacy settlement path.
+const pilotRetryPrefix = "hgo-booking-live-pilot-";
 
 function paymentMetadata(payment: Payment) {
   return {
@@ -65,15 +68,18 @@ async function liveBookingPaymentStatus(payment: Payment) {
   ) return "not_found";
   if (!response.ok || verification?.status !== true) throw new Error("Paystack payment verification is unavailable.");
   const transaction = verification.data;
-  if (transaction?.status !== "success") {
-    return ["abandoned", "failed", "ongoing", "pending", "queued", "reversed"].includes(transaction?.status)
-      ? transaction.status : "unknown";
+  const status = transaction?.status;
+  const pilotReference = payment.payment_reference.startsWith("hgo_live_")
+    || payment.payment_reference.startsWith(pilotRetryPrefix);
+  if (status !== "success" && !(pilotReference && (status === "failed" || status === "reversed"))) {
+    return ["abandoned", "failed", "ongoing", "pending", "queued", "reversed"].includes(status)
+      ? status : "unknown";
   }
 
   const expectedMetadata = paymentMetadata(payment);
-  const pilotReference = payment.payment_reference.startsWith("hgo_live_");
   if (transaction.domain !== "live" || transaction.reference !== payment.payment_reference
     || transaction.currency !== "ZAR" || payment.currency !== "ZAR" || transaction.amount !== payment.amount_zar * 100
+    || (status === "failed" && (transaction.paid_at || transaction.paidAt))
     || Object.entries(expectedMetadata).some(([key, value]) => {
       const actual = transaction.metadata?.[key];
       if (pilotReference && key === "amount_zar" && typeof actual === "string") return Number(actual) !== value;
@@ -81,7 +87,7 @@ async function liveBookingPaymentStatus(payment: Payment) {
     })) {
     throw new Error("Verified Paystack payment differs from the saved checkout.");
   }
-  return "success";
+  return status;
 }
 
 export async function verifyLiveBookingPayment(payment: Payment) {
@@ -127,6 +133,7 @@ export async function initializeLiveBookingPayment(
       error: recipientCode ? "This booking is no longer eligible for checkout." : "This handyman needs to set up their payout account before you can pay."
     }, { status: 409 });
   }
+  if (attempt.reference?.startsWith(pilotRetryPrefix)) return paymentReview();
 
   const payment = {
     id: attempt.payment_id,
@@ -197,34 +204,63 @@ function checkAgain(error: string, status = 409) {
   return NextResponse.json({ error, paymentStatus: "check" }, { status });
 }
 
-export async function initializePilotBookingPayment(admin: AdminClient, input: CheckoutInput & { checkOnly: boolean }) {
-  const reference = `hgo_live_${input.jobId.replaceAll("-", "")}`;
-  if (!input.checkOnly) {
-    const { data: created, error } = await admin.from("customer_job_payments")
-      .upsert({
-        job_id: input.jobId,
-        customer_id: input.customerId,
-        handyman_id: input.handymanId,
-        amount_zar: input.amountZar,
-        currency: "ZAR",
-        payment_reference: reference,
-        status: "pending"
-      }, { onConflict: "payment_reference", ignoreDuplicates: true })
-      .select(paymentFields).maybeSingle();
-    if (error?.code === "HG002") return paymentReview("This booking is under review. Use Get help.");
+async function reservePilotCheckout(admin: AdminClient, input: CheckoutInput, reference: string) {
+  const { data: created, error } = await admin.from("customer_job_payments")
+    .upsert({
+      job_id: input.jobId,
+      customer_id: input.customerId,
+      handyman_id: input.handymanId,
+      amount_zar: input.amountZar,
+      currency: "ZAR",
+      payment_reference: reference,
+      status: "pending"
+    }, { onConflict: "payment_reference", ignoreDuplicates: true })
+    .select(paymentFields).maybeSingle();
+  if (error?.code === "HG002") return paymentReview("This booking is under review. Use Get help.");
+  if (error?.code === "23505") return checkAgain("A checkout is already starting. Check the payment status.");
+  if (error) throw error;
+  if (!created) return checkAgain("A checkout is already starting. Check the payment status.");
+  return startLiveCheckout(admin, created, input);
+}
+
+async function retryFailedPilotCheckout(admin: AdminClient, payment: SavedPayment, input: CheckoutInput) {
+  const { data: paymentToReview, error: reviewError } = await admin.from("customer_job_payments")
+    .select("id").eq("job_id", input.jobId).in("status", ["paid", "duplicate_paid", "refund_required"])
+    .limit(1).maybeSingle();
+  if (reviewError) throw reviewError;
+  if (paymentToReview) return paymentReview();
+
+  if (payment.status !== "abandoned") {
+    // Preserve the receipt for reconciliation and free the pending slot.
+    const { data: retired, error } = await admin.from("customer_job_payments")
+      .update({ status: "abandoned", updated_at: new Date().toISOString() })
+      .eq("id", payment.id).in("status", ["pending", "failed"]).select("id").maybeSingle();
     if (error) throw error;
-    if (created) return startLiveCheckout(admin, created, input);
+    if (!retired) return checkAgain("The payment status changed. Check again before opening checkout.");
   }
 
+  // Repeat requests for this same failed attempt reserve the same successor.
+  return reservePilotCheckout(admin, input, `${pilotRetryPrefix}${payment.id.replaceAll("-", "")}`);
+}
+
+export async function initializePilotBookingPayment(
+  admin: AdminClient, input: CheckoutInput & { checkOnly: boolean; retryPaymentId?: string }
+) {
+  const reference = `hgo_live_${input.jobId.replaceAll("-", "")}`;
   const { data: saved, error: lookupError } = await admin.from("customer_job_payments")
-    .select(paymentFields).eq("payment_reference", reference).maybeSingle();
+    .select(paymentFields).eq("job_id", input.jobId)
+    .or(`payment_reference.eq.${reference},payment_reference.like.hgo-booking-live-*`)
+    .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
   if (lookupError) throw lookupError;
   if (!saved) {
-    return NextResponse.json({ paymentStatus: "ready", message: "Select Pay with Paystack to open checkout." });
+    return input.checkOnly || input.retryPaymentId
+      ? NextResponse.json({ paymentStatus: "ready", message: "Select Pay with Paystack to open checkout." })
+      : reservePilotCheckout(admin, input, reference);
   }
   const payment: SavedPayment = saved;
   if (
-    payment.job_id !== input.jobId || payment.customer_id !== input.customerId
+    (payment.payment_reference !== reference && !payment.payment_reference.startsWith(pilotRetryPrefix))
+    || payment.job_id !== input.jobId || payment.customer_id !== input.customerId
     || payment.handyman_id !== input.handymanId || payment.currency !== "ZAR"
     || payment.amount_zar !== input.amountZar
   ) return paymentReview();
@@ -243,7 +279,7 @@ export async function initializePilotBookingPayment(admin: AdminClient, input: C
       return paymentReview("Paystack confirmed the original payment. HGO needs to review it before completing the booking.");
     }
     const { data: recorded, error } = await admin.rpc("record_verified_customer_job_payment", {
-      p_reference: reference, p_amount_zar: payment.amount_zar, p_currency: "ZAR"
+      p_reference: payment.payment_reference, p_amount_zar: payment.amount_zar, p_currency: "ZAR"
     });
     if (error) return checkAgain("Paystack confirmed your payment. Check again to update the booking.", 502);
     return recorded === "paid"
@@ -251,8 +287,18 @@ export async function initializePilotBookingPayment(admin: AdminClient, input: C
       : paymentReview("Paystack confirmed the original payment. HGO needs to review it before completing the booking.");
   }
 
-  if (status === "failed" || status === "reversed") {
-    return paymentReview("Paystack shows the original payment was unsuccessful or reversed. Use Get help on this booking.");
+  if (status === "reversed") {
+    return paymentReview("Paystack shows the payment was reversed. Use Get help on this booking to have HGO review it.");
+  }
+  if (status === "failed") {
+    if (!input.checkOnly && input.retryPaymentId === payment.id) {
+      return retryFailedPilotCheckout(admin, payment, input);
+    }
+    return NextResponse.json({
+      paymentStatus: "retry",
+      retryPaymentId: payment.id,
+      message: "Paystack confirmed the payment failed. Select Try Paystack again to open a new checkout."
+    });
   }
 
   const { data: link, error: linkError } = await admin.from("live_booking_checkout_links")

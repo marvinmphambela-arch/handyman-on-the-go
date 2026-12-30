@@ -5,13 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type PaymentMethod = "direct_eft" | "platform";
-type CheckoutState = "ready" | "check" | "resume" | "review";
+type CheckoutState = "ready" | "check" | "resume" | "retry" | "review";
 
 export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { jobId: string; paymentMethod: PaymentMethod }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [checkoutState, setCheckoutState] = useState<CheckoutState>("ready");
+  const [retryPaymentId, setRetryPaymentId] = useState<string>();
   const [verified, setVerified] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -80,11 +81,14 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
       const response = await fetch("/api/paystack/job-payment/initialize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobId, checkOnly: checking })
+        body: JSON.stringify({ jobId, checkOnly: checking, retryPaymentId })
       });
       const result = await response.json();
       const state = result.paymentStatus;
-      if (state === "ready" || state === "check" || state === "resume" || state === "review") setCheckoutState(state);
+      if (state === "ready" || state === "check" || state === "resume" || state === "retry" || state === "review") {
+        setCheckoutState(state);
+        setRetryPaymentId(state === "retry" && typeof result.retryPaymentId === "string" ? result.retryPaymentId : undefined);
+      }
       if (!response.ok) {
         setError(result.error || "We couldn't start the Paystack payment. Please try again.");
         return;
@@ -113,7 +117,8 @@ export default function ConfirmJobCompletionButton({ jobId, paymentMethod }: { j
   if (paymentNeedsReview) actionLabel = "Payment needs review";
   else if (paymentMethod === "platform" && !paymentVerified) {
     actionLabel = checking ? "Check payment status"
-      : checkoutState === "resume" ? "Resume Paystack checkout" : "Pay with Paystack";
+      : checkoutState === "resume" ? "Resume Paystack checkout"
+      : checkoutState === "retry" ? "Try Paystack again" : "Pay with Paystack";
   }
   if (busy) actionLabel = checking ? "Checking payment…"
     : paymentMethod === "platform" && !paymentVerified ? "Connecting to Paystack…" : "Confirming…";

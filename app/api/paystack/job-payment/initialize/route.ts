@@ -23,6 +23,7 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const jobId = typeof body?.jobId === "string" ? body.jobId : "";
     const checkOnly = body?.checkOnly === true;
+    const retryPaymentId = typeof body?.retryPaymentId === "string" ? body.retryPaymentId : undefined;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) {
       return NextResponse.json({ error: "A valid job is required." }, { status: 400 });
     }
@@ -111,7 +112,7 @@ export async function POST(request: Request) {
     if (pilot) {
       return await initializePilotBookingPayment(admin, {
         jobId: job.id, customerId: user.id, handymanId: acceptedOffer.handyman_id, amountZar: acceptedOffer.amount_zar,
-        email: user.email, siteUrl, secret, checkOnly
+        email: user.email, siteUrl, secret, checkOnly, retryPaymentId
       });
     }
     if (checkOnly) {
