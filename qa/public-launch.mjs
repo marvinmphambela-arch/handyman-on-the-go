@@ -32,25 +32,21 @@ try {
     await page.locator("main").waitFor();
   }
 
-  async function checkContacts() {
-    for (const [label, destination] of [
-      ["support@handymanonthego.co.za", "mailto:support@handymanonthego.co.za"],
-      ["+27 60 507 5446", "tel:+27605075446"],
-    ]) {
-      const contact = link(page, label);
-      assert.equal(await contact.getAttribute("href"), destination);
-      // Check tap readiness without opening an email client or placing a call.
-      await contact.click({ trial: true });
-    }
-    console.log("PASS", new URL(page.url()).pathname, "support links");
+  async function checkSupportContact() {
+    const contact = link(page, "support@handymanonthego.co.za");
+    assert.equal(await contact.getAttribute("href"), "mailto:support@handymanonthego.co.za");
+    // Check tap readiness without opening an email client.
+    await contact.click({ trial: true });
+    assert.equal(await page.locator('a[href^="tel:"]').count(), 0);
+    console.log("PASS", new URL(page.url()).pathname, "support email");
   }
 
   const footer = page.getByRole("navigation", { name: "Help and policies" });
   await page.goto("/login");
   await follow(footer, "Help", "/help");
-  await checkContacts();
+  await checkSupportContact();
   await follow(page, "Open HGO Support", "/support");
-  await checkContacts();
+  await checkSupportContact();
   assert.equal(await link(page, "Sign in").getAttribute("href"), "/login");
   await follow(page, "Reset password", "/forgot-password");
   await page.getByRole("textbox", { name: "Email address" }).waitFor();
@@ -60,7 +56,7 @@ try {
   console.log("PASS signed-out help and password recovery navigation");
 
   await follow(footer, "Policies", "/policies");
-  await checkContacts();
+  await checkSupportContact();
   const contents = page.getByRole("navigation", { name: "On this page" });
   const sections = ["terms", "pricing", "payments", "verification", "refunds-and-cancellations", "privacy", "contact"];
   for (const id of sections) {
@@ -88,6 +84,7 @@ try {
   await page.goto("/help-and-policies#pricing");
   assert.equal(new URL(page.url()).hash, "#pricing");
   assert.equal(await page.locator("#pricing h2").innerText(), "Pricing structure");
+  await checkSupportContact();
   console.log("PASS legacy pricing bookmark");
 
   const paths = [

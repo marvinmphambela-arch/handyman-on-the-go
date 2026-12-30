@@ -1,4 +1,4 @@
-import { supportEmail, supportEmailHref, supportPhone, supportPhoneHref } from "@/lib/support-contacts";
+import { supportEmail, supportEmailHref } from "@/lib/support-contacts";
 import CoordinatorCaseActions from "./coordinator-case-actions";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -66,10 +66,9 @@ export default async function SupportPage({ searchParams }: {
             <Link href="/forgot-password" className="btn btn-outline-dark">Reset password</Link>
           </div>
           <h2>Can’t sign in?</h2>
-          <p>Email or call us for help with your account.</p>
+          <p>Email us for help with your account.</p>
           <div className={styles.contactLinks}>
             <a href={supportEmailHref}>{supportEmail}</a>
-            <a href={supportPhoneHref}>{supportPhone}</a>
           </div>
         </section>
       </div>
@@ -164,7 +163,7 @@ export default async function SupportPage({ searchParams }: {
     <div className={`container request-shell ${styles.shell}`}>
       <div className="request-heading">
         <h1>{staff ? "Support queue" : "HGO support"}</h1>
-        {!staff && <p className={styles.contactLinks}>Email <a href={supportEmailHref}>{supportEmail}</a> or call <a href={supportPhoneHref}>{supportPhone}</a>.</p>}
+        {!staff && <p className={styles.contactLinks}>Email <a href={supportEmailHref}>{supportEmail}</a>.</p>}
       </div>
       {detail?.error && <p className="form-error" role="alert">We couldn’t load this case. Try refreshing.</p>}
       {selected && <section className={`request-card ${styles.card}`}>

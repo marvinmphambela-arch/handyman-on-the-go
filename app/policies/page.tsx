@@ -1,4 +1,4 @@
-import { supportEmail, supportEmailHref, supportPhone, supportPhoneHref } from "@/lib/support-contacts";
+import { supportEmail, supportEmailHref } from "@/lib/support-contacts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -121,8 +121,7 @@ export default async function PoliciesPage() {
           Mindalore, Krugersdorp<br />
           1739, South Africa
         </address>
-        <p>Email <a href={supportEmailHref}>{supportEmail}</a><br />
-          Phone <a href={supportPhoneHref}>{supportPhone}</a></p>
+        <p>Email <a href={supportEmailHref}>{supportEmail}</a></p>
       </section>
     </div>
   </main>;
