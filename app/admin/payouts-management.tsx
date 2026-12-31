@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import styles from "./dashboard.module.css";
 
 type Payout = {
   payout_id: string;
@@ -31,6 +32,53 @@ function statusLabel(status: string | null) {
   if (status === "otp") return "Awaiting OTP";
   if (!status) return "Not recorded";
   return status.replaceAll("_", " ").replace(/^./, letter => letter.toUpperCase());
+}
+
+function PayoutCard({ payout }: { payout: Payout }) {
+  return (
+    <article className={styles.payoutCard}>
+      <header className={styles.payoutHeader}>
+        <div className={styles.payoutRecipient}>
+          <h3>{payout.handyman_name || "Handyman name unavailable"}</h3>
+          <p>{payout.payout_type === "weekly" ? "Weekly payout" : "Instant withdrawal"}</p>
+        </div>
+        <dl className={styles.netPayout}>
+          <dt>Net payout</dt>
+          <dd>{money.format(payout.net_zar)}</dd>
+        </dl>
+        <p className={styles.payoutTime}>
+          Requested <time dateTime={payout.requested_at}>{dateTime.format(new Date(payout.requested_at))}</time> SAST
+        </p>
+        <dl className={styles.payoutStatuses}>
+          <div>
+            <dt>App status</dt>
+            <dd data-status={payout.payout_status}>{statusLabel(payout.payout_status)}</dd>
+          </div>
+          <div>
+            <dt>Paystack status</dt>
+            <dd data-status={payout.transfer_status ?? undefined}>{statusLabel(payout.transfer_status)}</dd>
+          </div>
+        </dl>
+      </header>
+      <details className={styles.payoutDisclosure}>
+        <summary>View payout details</summary>
+        <dl className={styles.payoutFacts}>
+          <div><dt>Gross amount</dt><dd>{money.format(payout.gross_zar)}</dd></div>
+          <div><dt>Fee</dt><dd>{money.format(payout.fee_zar)}</dd></div>
+          <div className={styles.processedAt}>
+            <dt>Processed (SAST)</dt>
+            <dd>{payout.processed_at
+              ? <time dateTime={payout.processed_at}>{dateTime.format(new Date(payout.processed_at))}</time>
+              : "Not recorded"}</dd>
+          </div>
+          <div className={styles.transferReference}>
+            <dt>Transfer reference</dt>
+            <dd>{payout.transfer_reference ? <code>{payout.transfer_reference}</code> : "Not recorded"}</dd>
+          </div>
+        </dl>
+      </details>
+    </article>
+  );
 }
 
 export default function PayoutsManagement() {
@@ -67,49 +115,37 @@ export default function PayoutsManagement() {
     if (!loading) void load({ query: query.trim(), filter, offset: 0 });
   }
 
-  return <section className="request-card">
-    <form onSubmit={submit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12, alignItems: "end" }}>
-      <div>
-        <label className="field-label" htmlFor="admin-payout-search">Search payouts</label>
-        <input id="admin-payout-search" className="form-input" type="search" value={query}
-          placeholder="Handyman name or transfer reference" onChange={event => setQuery(event.target.value)} />
+  return <div className={styles.payouts}>
+    <form className={styles.payoutSearch} onSubmit={submit}>
+      <div className={styles.searchField}>
+        <label htmlFor="admin-payout-search">Search payouts</label>
+        <input id="admin-payout-search" type="search" value={query}
+          placeholder="Name or transfer reference" onChange={event => setQuery(event.target.value)} />
       </div>
       <div>
-        <label className="field-label" htmlFor="admin-payout-status">Filter by status</label>
-        <select id="admin-payout-status" className="form-input" value={filter} onChange={event => setFilter(event.target.value)}>
+        <label htmlFor="admin-payout-status">Filter by status</label>
+        <select id="admin-payout-status" value={filter} onChange={event => setFilter(event.target.value)}>
           {statuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </div>
       <button className="btn btn-orange" type="submit" disabled={loading}>Search</button>
     </form>
 
-    {loading && <p className="form-hint" role="status">Loading payouts…</p>}
+    {loading && <p className={styles.payoutMessage} role="status">Loading payouts…</p>}
     {error && <p className="form-error" role="alert">Payouts could not be loaded. Try searching again.</p>}
     {!loading && !error && <>
-      {rows.length === 0 && <p className="form-hint">No payouts match this search.</p>}
-      <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
-        {rows.slice(0, pageSize).map(payout => <article key={payout.payout_id} className="review-summary">
-          <h3>{payout.handyman_name || "Handyman name unavailable"}</h3>
-          <p>{payout.payout_type === "weekly" ? "Weekly payout" : "Instant withdrawal"}</p>
-          <dl style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: 12 }}>
-            <div><dt>App status</dt><dd>{statusLabel(payout.payout_status)}</dd></div>
-            <div><dt>Last recorded Paystack status</dt><dd>{statusLabel(payout.transfer_status)}</dd></div>
-            <div><dt>Gross amount</dt><dd>{money.format(payout.gross_zar)}</dd></div>
-            <div><dt>Fee</dt><dd>{money.format(payout.fee_zar)}</dd></div>
-            <div><dt>Net payout</dt><dd>{money.format(payout.net_zar)}</dd></div>
-            <div><dt>Requested (SAST)</dt><dd>{dateTime.format(new Date(payout.requested_at))}</dd></div>
-            {payout.processed_at && <div><dt>Processed (SAST)</dt><dd>{dateTime.format(new Date(payout.processed_at))}</dd></div>}
-          </dl>
-          <p style={{ overflowWrap: "anywhere" }}>Transfer reference {payout.transfer_reference || "not recorded"}</p>
-        </article>)}
-      </div>
-      {(search.offset > 0 || rows.length > pageSize) && <div className="button-row" style={{ marginTop: 16 }}>
+      {rows.length === 0 ? <p className={styles.payoutMessage} role="status">No payouts match this search.</p> : (
+        <div className={styles.payoutList}>
+          {rows.slice(0, pageSize).map(payout => <PayoutCard key={payout.payout_id} payout={payout} />)}
+        </div>
+      )}
+      {(search.offset > 0 || rows.length > pageSize) && <nav className={styles.payoutPages} aria-label="Payout pages">
         <button type="button" className="btn btn-outline-dark" disabled={search.offset === 0}
           onClick={() => void load({ ...search, offset: search.offset - pageSize })}>Previous</button>
-        <span className="form-hint">Page {search.offset / pageSize + 1}</span>
+        <span>Page {search.offset / pageSize + 1}</span>
         <button type="button" className="btn btn-outline-dark" disabled={rows.length <= pageSize}
           onClick={() => void load({ ...search, offset: search.offset + pageSize })}>Next</button>
-      </div>}
+      </nav>}
     </>}
-  </section>;
+  </div>;
 }

@@ -124,26 +124,3 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.dashboard {
-  display: grid;
-  grid-template-columns: minmax(190px, 225px) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-
-.dashboardMenu {
-  position: sticky;
-  top: 18px;
-}
-
-
-@media (max-width: 820px) {
-  .dashboard {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-
-  .dashboardMenu {
-    position: static;
-  }
-}

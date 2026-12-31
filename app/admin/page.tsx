@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import communicationsStyles from "./communications.module.css";
+import styles from "./dashboard.module.css";
 import { createClient } from "@/lib/supabase/server";
 import VerificationActions from "./verification-actions";
 import CancellationReviewActions from "./cancellation-review-actions";
@@ -24,7 +24,7 @@ function AdminSection({
   id, eyebrow, title, description, accent = "#0759a8", open = false, children
 }: {
   id: string;
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description: string;
   accent?: string;
@@ -38,7 +38,7 @@ function AdminSection({
       color: "#fff", background: accent, borderRadius: 14
     }}>
       <span style={{ minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: 10, fontWeight: 750, letterSpacing: "1.5px", opacity: .82 }}>{eyebrow}</span>
+        {eyebrow && <span style={{ display: "block", fontSize: 10, fontWeight: 750, letterSpacing: "1.5px", opacity: .82 }}>{eyebrow}</span>}
         <span style={{ display: "block", fontSize: 19, fontWeight: 750, marginTop: 3 }}>{title}</span>
         <span style={{ display: "block", fontSize: 13, opacity: .9, marginTop: 3 }}>{description}</span>
       </span>
@@ -127,16 +127,6 @@ export default async function AdminDashboard() {
     return { handymanId: item.handyman_id, idUrl: idResult.data?.signedUrl ?? null, selfieUrl: selfieResult.data?.signedUrl ?? null };
   }));
 
-  const navItems = [
-    ["overview", "Platform overview"],
-    ["accounts", "Account management"],
-    ["fairprice", "FairPrice catalogue"],
-    ["verification", "Handyman verification"],
-    ["cancellations", "Cancellation requests"],
-    ["jobs-bookings", "Jobs & bookings"],
-    ["payouts", "Payouts"]
-  ] as const;
-
   return <main className="request-page" style={{ minHeight: "100vh", background: "#f7f8fa" }}>
     <header style={{ background: "#082d59", color: "#fff", borderBottom: "4px solid #f58220" }}>
       <div className="container" style={{ minHeight: 78, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 18, flexWrap: "wrap", paddingTop: 12, paddingBottom: 12 }}>
@@ -151,26 +141,8 @@ export default async function AdminDashboard() {
       </div>
     </header>
 
-    <div className={`container ${communicationsStyles.dashboard}`} style={{ paddingTop: 28, paddingBottom: 48 }}>
-      <aside className={communicationsStyles.dashboardMenu} style={{ background: "#fff", border: "1px solid #dce6f2", borderRadius: 16, padding: 16, boxShadow: "0 8px 24px rgba(8,45,89,.06)" }}>
-        <div style={{ fontSize: 10, letterSpacing: "1.5px", fontWeight: 800, color: "#71839a", padding: "4px 10px 12px" }}>ADMIN MENU</div>
-        <AdminSectionNav items={navItems} />
-        <div className="button-row">
-          <Link href="/admin/revenue" className="btn btn-outline-dark">Revenue</Link>
-          <Link href="/support" className="btn btn-outline-dark">Support queue</Link>
-          <Link href="/admin/marketing" className="btn btn-outline-dark">Marketing campaigns</Link>
-          <Link href="/admin/saved-replies" className="btn btn-outline-dark">Saved replies</Link>
-          {activeSafetyCases.error ? <p className="form-error" role="alert">Safety count unavailable.</p>
-            : <Link href="/support?status=safety" className={(activeSafetyCases.count ?? 0) > 0 ? "support-safety-badge" : "btn btn-outline-dark"}>
-              Active safety concerns ({activeSafetyCases.count ?? 0})
-            </Link>}
-        </div>
-        <div style={{ borderTop: "1px solid #e6edf5", marginTop: 16, padding: "16px 10px 4px" }}>
-          <div style={{ color: "#0b3768", fontWeight: 750, fontSize: 13 }}>Admin access</div>
-          <div style={{ color: "#71839a", fontSize: 12, marginTop: 3 }}>Authorised personnel only</div>
-        </div>
-        <Link href="/account" className="back-link" style={{ display: "block", margin: "18px 10px 4px" }}>Back to my account</Link>
-      </aside>
+    <div className={`container ${styles.dashboard}`}>
+      <AdminSectionNav safetyCount={activeSafetyCases.error ? null : activeSafetyCases.count ?? 0} />
 
       <div style={{ minWidth: 0, display: "grid", gap: 18 }}>
         <div style={{ padding: "4px 2px 2px" }}>
@@ -258,25 +230,17 @@ export default async function AdminDashboard() {
             </article>;
           })}
         </AdminSection>
-        <AdminSection id="payouts" eyebrow="07 · PAYOUTS" title="Payouts" description="Search instant and weekly payouts and check their recorded transfer status" accent="#07549a">
+        <AdminSection id="payouts" title="Payouts" description="Weekly payouts, instant withdrawals and recorded transfer statuses" accent="#07549a">
           <PayoutsManagement />
         </AdminSection>
       </div>
     </div>
     <style>{`
-      .admin-section-nav { display: grid; gap: 6px; }
-      .admin-section-nav a { text-decoration: none; border-radius: 9px; padding: 11px 10px; color: #17385f; font-weight: 700; font-size: 13px; }
-      .admin-section-nav a[aria-current="location"] { color: #fff; background: #0866c6; }
       .admin-section { scroll-margin-top: 18px; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 8px; box-shadow: 0 4px 16px rgba(20,40,70,.045); }
       .admin-section > summary::-webkit-details-marker { display: none; }
       .admin-section > summary::marker { content: ""; }
       .admin-section[open] > summary { border-radius: 12px 12px 8px 8px !important; }
       .admin-section > div { padding-left: 10px !important; padding-right: 10px !important; }
-      @media (max-width: 760px) {
-        .request-page .container { grid-template-columns: 1fr !important; }
-        .request-page aside { position: static !important; }
-        .request-page aside nav { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-      }
     `}</style>
   </main>;
 }
