@@ -28,12 +28,4 @@
   font-size: 0.9375rem;
   line-height: 1.5;
   white-space: nowrap;
-  opacity: 0;
-  animation: showLoadingMessage 1s step-end forwards;
-}
-
-@keyframes showLoadingMessage {
-  to {
-    opacity: 1;
-  }
 }
