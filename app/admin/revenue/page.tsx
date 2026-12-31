@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { liveBookingSettings } from "@/lib/paystack/live-booking-config";
+import { livePayoutPilot } from "@/lib/paystack/live-payout-pilot";
 import { dateRange, labels, money, pageSize, reportTime, type RevenueReport } from "./report";
 import styles from "./revenue.module.css";
 
@@ -65,30 +66,37 @@ export default async function AdminRevenue({ searchParams }: { searchParams: Pro
   const launchCredit = launchCreditResult.data as LaunchCreditStatus | null;
   const referral = referralCampaignResult.data as ReferralCampaign | null;
   const rollout = liveBookingSettings();
-  const checkoutChecks = [
-    ["PAYSTACK_LIVE_BOOKING_PAYMENTS_ENABLED", rollout.bookingPaymentsFlag ? "true" : "Set to true"],
-    ["PAYSTACK_LIVE_BOOKING_PAYOUTS_ENABLED", rollout.bookingPayoutsFlag ? "true" : "Set to true"],
-    ["PAYSTACK_SECRET_KEY", rollout.livePaymentKey ? "Live key detected" : "Live key required"],
-    ["PAYSTACK_TRANSFER_SECRET_KEY", rollout.liveTransferKey ? "Live key detected" : "Live key required"],
-  ];
-  const pilotJob = rollout.pilotJobId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(rollout.pilotJobId)
-    ? rollout.pilotJobId : null;
+  const pilot = rollout.checkoutEnabled || !rollout.liveTransferKey ? null : livePayoutPilot();
+  const pilotChargeZar = Number(process.env.PAYSTACK_LIVE_PILOT_CHARGE_ZAR);
+  const pilotJobId = pilot
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pilot.jobId)
+    && Number.isSafeInteger(pilotChargeZar) && pilotChargeZar > 0 ? pilot.jobId : null;
+  const checkoutNeedsAttention = !rollout.checkoutEnabled && !pilotJobId;
+  const checkoutStatus = rollout.checkoutEnabled
+    ? "Live checkout enabled"
+    : pilotJobId ? "Live checkout limited to the pilot booking" : "Live checkout needs attention";
+  const checkoutIssues = [
+    { name: "PAYSTACK_LIVE_BOOKING_PAYMENTS_ENABLED", ready: rollout.bookingPaymentsFlag, instruction: "Set to true" },
+    { name: "PAYSTACK_LIVE_BOOKING_PAYOUTS_ENABLED", ready: rollout.bookingPayoutsFlag, instruction: "Set to true" },
+    { name: "PAYSTACK_SECRET_KEY", ready: rollout.livePaymentKey, instruction: "Live key required" },
+    { name: "PAYSTACK_TRANSFER_SECRET_KEY", ready: rollout.liveTransferKey, instruction: "Live key required" },
+  ].filter(setting => !setting.ready);
 
   return (
     <main className={`container ${styles.report}`}>
       <Link href="/admin" className="btn btn-outline-dark">Back to admin</Link>
       <h1>Platform revenue</h1>
       <section className="request-card" id="live-booking-checkout">
-        <h2>Live booking checkout</h2>
-        <p>{rollout.checkoutEnabled
-          ? "Live checkout is enabled for eligible bookings."
-          : "Live checkout for eligible bookings is blocked. Check the Render settings below."}</p>
-        <dl className={`${styles.totals} ${styles.checkoutChecks}`}>
-          {checkoutChecks.map(([name, status]) => (
-            <div key={name}><dt><code>{name}</code></dt><dd>{status}</dd></div>
-          ))}
-        </dl>
-        {rollout.pilotJobId && <p className={styles.pilotJob}>Designated pilot booking <code>{pilotJob ?? "Check the booking ID in Render"}</code></p>}
+        <h2 className={styles.checkoutStatus}>{checkoutStatus}</h2>
+        {pilotJobId && <p className={styles.pilotJob}>Booking ID <code>{pilotJobId}</code></p>}
+        {checkoutNeedsAttention && <>
+          <p>Check these Paystack settings in Render.</p>
+          <dl className={`${styles.totals} ${styles.checkoutChecks}`}>
+            {checkoutIssues.map(({ name, instruction }) => (
+              <div key={name}><dt><code>{name}</code></dt><dd>{instruction}</dd></div>
+            ))}
+          </dl>
+        </>}
       </section>
       {query.launchCredit === "error" && <p className="form-error" role="alert">The sign-up promotion could not be started. Try again.</p>}
       {launchCredit && <section className="request-card">
