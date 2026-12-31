@@ -46,8 +46,3 @@ export const money = new Intl.NumberFormat("en-ZA", { style: "currency", currenc
 export const reportTime = new Intl.DateTimeFormat("en-ZA", {
   timeZone: "Africa/Johannesburg", dateStyle: "medium", timeStyle: "short"
 });
-
-export function csvCell(value: string) {
-  const safe = /^[\s]*[=+\-@]/.test(value) || /^[\t\r\n]/.test(value) ? "'" + value : value;
-  return '"' + safe.replaceAll('"', '""') + '"';
-}
