@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { csvCell, dateRange, exportLimit, labels, type RevenueReport } from "../report";
+import { csvDocument } from "@/lib/csv";
+import { dateRange, exportLimit, labels, type RevenueReport } from "../report";
 
 export async function GET(request: Request) {
   const supabase = await createClient();
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
       entry.job_id ?? "", entry.reference ?? "", entry.id
     ])
   ];
-  return new Response("\uFEFF" + rows.map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n", {
+  return new Response(csvDocument(rows), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="hgo-revenue-${from}-to-${through}.csv"`,
