@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import communicationsStyles from "./communications.module.css";
 import { createClient } from "@/lib/supabase/server";
 import VerificationActions from "./verification-actions";
 import CancellationReviewActions from "./cancellation-review-actions";
@@ -150,13 +151,14 @@ export default async function AdminDashboard() {
       </div>
     </header>
 
-    <div className="container" style={{ display: "grid", gridTemplateColumns: "minmax(190px, 225px) minmax(0, 1fr)", gap: 24, alignItems: "start", paddingTop: 28, paddingBottom: 48 }}>
-      <aside style={{ background: "#fff", border: "1px solid #dce6f2", borderRadius: 16, padding: 16, boxShadow: "0 8px 24px rgba(8,45,89,.06)", position: "sticky", top: 18 }}>
+    <div className={`container ${communicationsStyles.dashboard}`} style={{ paddingTop: 28, paddingBottom: 48 }}>
+      <aside className={communicationsStyles.dashboardMenu} style={{ background: "#fff", border: "1px solid #dce6f2", borderRadius: 16, padding: 16, boxShadow: "0 8px 24px rgba(8,45,89,.06)" }}>
         <div style={{ fontSize: 10, letterSpacing: "1.5px", fontWeight: 800, color: "#71839a", padding: "4px 10px 12px" }}>ADMIN MENU</div>
         <AdminSectionNav items={navItems} />
         <div className="button-row">
           <Link href="/admin/revenue" className="btn btn-outline-dark">Revenue</Link>
           <Link href="/support" className="btn btn-outline-dark">Support queue</Link>
+          <Link href="/admin/marketing" className="btn btn-outline-dark">Marketing campaigns</Link>
           <Link href="/admin/saved-replies" className="btn btn-outline-dark">Saved replies</Link>
           {activeSafetyCases.error ? <p className="form-error" role="alert">Safety count unavailable.</p>
             : <Link href="/support?status=safety" className={(activeSafetyCases.count ?? 0) > 0 ? "support-safety-badge" : "btn btn-outline-dark"}>

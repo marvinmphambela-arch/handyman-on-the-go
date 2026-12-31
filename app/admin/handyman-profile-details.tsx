@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { getHandymanProfileDetails } from "./get-handyman-profile-details";
 
 type ProfileDetails = NonNullable<Awaited<ReturnType<typeof getHandymanProfileDetails>>>;
@@ -40,5 +41,8 @@ export default function HandymanProfileDetails({ accountId }: { accountId: strin
       <dt><strong>Services offered</strong></dt>
       <dd>{details.services.length ? details.services.join(", ") : "Not set"}</dd>
     </dl>}
+    <div className="button-row">
+      <Link href={`/admin/handymen/${accountId}/message`} className="btn btn-outline-dark">Message handyman</Link>
+    </div>
   </details>;
 }

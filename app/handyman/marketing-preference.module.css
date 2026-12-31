@@ -1,0 +1,16 @@
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.choice input[type="checkbox"] {
+  width: 1.2rem;
+  height: 1.2rem;
+  min-height: 1.2rem;
+  flex: 0 0 1.2rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--navy);
+}

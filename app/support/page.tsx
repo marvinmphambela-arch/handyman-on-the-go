@@ -133,12 +133,15 @@ export default async function SupportPage({ searchParams }: {
     : [{ data: null, error: null }, { data: null }];
   const related = context as { job_title: string | null; payout_reference: string | null } | null;
 
-  const [{ data: staffContext }, { data: selectedEscalation }] = selected && hasEscalations
-    ? await Promise.all([
-      coordinator ? supabase.rpc("coordinator_case_details", { p_case_id: selected.id }).maybeSingle() : { data: null },
-      supabase.from("support_cases").select("escalated_at").eq("id", selected.id).maybeSingle(),
-    ])
-    : [{ data: null }, { data: null }];
+  const [{ data: staffContext }, { data: selectedEscalation }, { data: staffAuthors }] = await Promise.all([
+    selected && hasEscalations && coordinator
+      ? supabase.rpc("coordinator_case_details", { p_case_id: selected.id }).maybeSingle() : { data: null },
+    selected && hasEscalations
+      ? supabase.from("support_cases").select("escalated_at").eq("id", selected.id).maybeSingle() : { data: null },
+    selected && admin ? supabase.rpc("admin_support_staff_authors", { p_case_id: selected.id }) : { data: null }
+  ]);
+  const senderNames = new Map(((staffAuthors ?? []) as { message_id: string; sender_name: string }[])
+    .map(author => [author.message_id, author.sender_name]));
   const contact = staffContext as {
     full_name: string | null; phone: string | null; email: string | null; role: string;
     account_status: string; email_verified: boolean; verification_status: string | null;
@@ -219,7 +222,7 @@ export default async function SupportPage({ searchParams }: {
         )}
         {messageError && <p className="form-error" role="alert">We couldn’t load the conversation.</p>}
         <div className={styles.list}>{messages?.map(message => <article className={styles.message} key={message.id}>
-          <strong>{message.from_support ? "HGO support" : staff ? "Requester" : "You"}</strong>
+          <strong>{message.from_support ? senderNames.get(message.id) ?? "HGO support" : staff ? "Requester" : "You"}</strong>
           <p className="form-hint"><time dateTime={message.created_at}>{timeLabel(message.created_at)}</time></p>
           <p className={styles.messageBody}>{message.body}</p>
           {message.screenshot_path &&
