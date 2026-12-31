@@ -52,14 +52,10 @@
   gap: 0.75rem;
 }
 
-.totals > div,
-.tableWrap {
+.totals > div {
   background: white;
   border: 1px solid #dce6e2;
   border-radius: 0.875rem;
-}
-
-.totals > div {
   padding: 0.75rem 1rem;
 }
 
@@ -89,24 +85,187 @@
   font-size: 1rem;
 }
 
-.tableWrap {
-  overflow-x: auto;
+.transactions {
+  margin-block-start: 1.5rem;
+}
+
+.transactions h2 {
+  margin-block: 0 0.75rem;
+  color: var(--navy);
+  font-size: 1.25rem;
+  font-weight: 700;
 }
 
 .table {
   width: 100%;
-  border-collapse: collapse;
+  table-layout: fixed;
+  border-spacing: 0;
+  border: 1px solid #dce6e2;
+  border-radius: 0.875rem;
+  background: #fff;
+  line-height: 1.4;
+}
+
+.table thead th {
+  background: #f3f7f6;
+  font-size: 0.9375rem;
+}
+
+.table thead th:first-child {
+  border-start-start-radius: 0.875rem;
+}
+
+.table thead th:last-child {
+  border-start-end-radius: 0.875rem;
 }
 
 .table th,
 .table td {
-  padding: 0.625rem 0.875rem;
-  text-align: left;
+  padding: 0.75rem 1rem;
+  text-align: start;
+  vertical-align: top;
   border-bottom: 1px solid #e2e9e6;
 }
 
-.table td {
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table th,
+.table tbody .amount {
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.table .amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table thead .amount {
+  width: 10.5rem;
+}
+
+.dateColumn {
+  width: 12rem;
+}
+
+.referenceColumn {
+  width: 33%;
+}
+
+.transactionTime {
+  color: #405568;
+  font-size: 0.9375rem;
+}
+
+.references > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #dce6e2;
+  border-radius: 0.5rem;
+  background: #f3f7f6;
+  color: var(--navy);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.references > summary::-webkit-details-marker {
+  display: none;
+}
+
+.references > summary::after {
+  content: "";
+  flex: 0 0 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.references[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.references > summary:hover {
+  background: var(--mint);
+}
+
+.references > summary:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.referenceList {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+}
+
+.referenceList dt {
+  color: #405568;
+  font-weight: 700;
+}
+
+.referenceList dd {
+  margin: 0.15rem 0 0;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px) {
+  .table,
+  .table tbody {
+    display: grid;
+    gap: 0.75rem;
+    border: 0;
+    background: transparent;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.375rem 0.75rem;
+    padding: 0.875rem;
+    border: 1px solid #dce6e2;
+    border-radius: 0.75rem;
+    background: #fff;
+  }
+
+  .table tbody th,
+  .table tbody td {
+    padding: 0;
+    border: 0;
+  }
+
+  .table tbody th {
+    overflow-wrap: break-word;
+  }
+
+  .transactionTime,
+  .referenceCell {
+    grid-column: 1 / -1;
+  }
+
+  .referenceCell {
+    margin-block-start: 0.25rem;
+  }
 }
 
 @media (max-width: 520px) {
