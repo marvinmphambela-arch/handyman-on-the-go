@@ -1,9 +1,7 @@
 -- Apply after support_cases.sql, support_reply_notifications.sql and admin_account_management.sql.
 -- Marketing delivery uses the support_alert_resend_api_key Vault secret and the existing HGO sender.
+-- Reuse the pg_net and pg_cron extensions configured for HGO's scheduled jobs.
 begin;
-
-create extension if not exists pg_net;
-create extension if not exists pg_cron;
 
 create table if not exists public.support_staff_message_authors (
   message_id uuid primary key references public.support_messages(id) on delete cascade,
