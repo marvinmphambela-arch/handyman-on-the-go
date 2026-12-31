@@ -7,6 +7,10 @@
   margin-block: 0.75rem;
 }
 
+.report > :global(.request-card) {
+  margin-block-end: 1rem;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

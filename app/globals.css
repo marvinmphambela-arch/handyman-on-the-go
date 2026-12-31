@@ -1312,9 +1312,15 @@ form.request-card > button[type="submit"] { margin-top: 24px; }
 .value-grid small,
 .partner-cta p,
 .step-grid p {
-  font-size: 0.8125rem;
-  line-height: 1.8;
-  color: #52616c;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: #34495b;
+}
+
+.value-grid b,
+.step-grid b {
+  font-size: 1rem;
+  line-height: 1.4;
 }
 
 .site-resources {

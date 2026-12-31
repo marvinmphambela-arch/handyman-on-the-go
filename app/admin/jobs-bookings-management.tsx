@@ -119,7 +119,7 @@ export default function JobsBookingsManagement() {
     <h2>Jobs &amp; bookings</h2>
     <p>Search and inspect jobs, accepted handymen, offers, payments, and cancellations. This section is read-only; it does not change bookings or payments.</p>
 
-    <form onSubmit={applyFilters} style={{ display: "grid", gridTemplateColumns: "minmax(220px, 2fr) minmax(160px, 1fr) auto", gap: 12, alignItems: "end", marginTop: 18 }}>
+    <form onSubmit={applyFilters} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12, alignItems: "end", marginTop: 18 }}>
       <div>
         <label className="field-label" htmlFor="admin-job-search">Search jobs</label>
         <input id="admin-job-search" className="form-input" type="search" value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="Job title, customer, handyman, phone or job ID" />
@@ -139,7 +139,7 @@ export default function JobsBookingsManagement() {
       <p className="form-hint">Showing {rows.length ? offset + 1 : 0}–{offset + rows.length}. Search results are limited to 50 per page.</p>
       {rows.map(job => {
         const cancellation = cancellations[job.job_id];
-        return <article key={job.job_id} style={{ border: "1px solid #e7e7e7", borderRadius: 12, padding: 16 }}>
+        return <article key={job.job_id} style={{ minWidth: 0, overflowWrap: "anywhere", border: "1px solid #e7e7e7", borderRadius: 12, padding: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
           <div>
             <div className="eyebrow">{(job.job_status || "unknown").replaceAll("_", " ")}</div>
@@ -152,7 +152,7 @@ export default function JobsBookingsManagement() {
           </div>
         </div>
         {job.description && <p style={{ marginTop: 12 }}>{job.description}</p>}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12, marginTop: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))", gap: 12, marginTop: 12 }}>
           <div><div className="eyebrow">CUSTOMER</div><div>{job.customer_name || "Not available"}</div><div className="form-hint">{job.customer_phone || "No phone"}</div></div>
           <div><div className="eyebrow">HANDYMAN</div><div>{job.handyman_name || "Not assigned"}</div><div className="form-hint">{job.handyman_phone || "No phone"}</div></div>
           <div><div className="eyebrow">SERVICE &amp; LOCATION</div><div>{job.service_category || "Uncategorised"}</div><div className="form-hint">{[job.suburb, job.city, job.province].filter(Boolean).join(", ") || "Location not available"}</div></div>
