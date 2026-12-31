@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import Link from "next/link";
 import "./globals.css";
-import StartupLogo from "./startup-logo";
-import styles from "./loading.module.css";
 
 const ipadViewportSizes = [
   [744, 1133], [768, 1024], [810, 1080], [820, 1180], [834, 1112],
@@ -39,9 +37,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             delete window.hgoInstallPrompt;
           });
         `}</Script>
-        <div className={`${styles.screen} ${styles.startupSplash}`} aria-hidden="true">
-          <StartupLogo />
-        </div>
         {children}
         <footer className="site-policy-footer">
           <nav className="container site-resources" aria-label="Help and policies">
