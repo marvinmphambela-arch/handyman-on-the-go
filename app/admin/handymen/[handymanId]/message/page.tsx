@@ -16,10 +16,11 @@ export default async function MessageHandymanPage({ params }: { params: Promise<
 
   const { handymanId } = await params;
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(handymanId)) notFound();
-  const [{ data: handyman }, { data: recentCases }] = await Promise.all([
+  const [{ data: handyman }, { data: recentCases }, { data: emailStatus }] = await Promise.all([
     createAdminClient().from("profiles").select("full_name").eq("id", handymanId).eq("role", "handyman").maybeSingle(),
     supabase.from("support_cases").select("id, subject, status").eq("requester_id", handymanId)
-      .order("updated_at", { ascending: false }).limit(8)
+      .order("updated_at", { ascending: false }).limit(8),
+    supabase.rpc("admin_handyman_account_email_status", { p_handyman_id: handymanId })
   ]);
   if (!handyman) notFound();
 
@@ -30,7 +31,8 @@ export default async function MessageHandymanPage({ params }: { params: Promise<
     </div></header>
     <div className={`container request-shell ${styles.shell}`}>
       <h1>Message {handyman.full_name || "handyman"}</h1>
-      <MessageHandymanForm handymanId={handymanId} />
+      <MessageHandymanForm handymanId={handymanId}
+        emailStatus={emailStatus === "ready" || emailStatus === "unconfirmed" ? emailStatus : "unavailable"} />
       {recentCases?.length ? <section className="request-card">
         <h2>Recent conversations</h2>
         <ul className={styles.conversations}>{recentCases.map(item => <li key={item.id}>

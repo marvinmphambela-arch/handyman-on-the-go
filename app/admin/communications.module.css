@@ -40,6 +40,15 @@
   text-underline-offset: 3px;
 }
 
+.accountEmailOption {
+  margin-block: 12px;
+}
+
+.accountEmailOption small {
+  display: block;
+  margin-top: 4px;
+}
+
 .audience {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
