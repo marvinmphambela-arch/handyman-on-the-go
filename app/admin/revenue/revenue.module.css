@@ -69,6 +69,17 @@
   font-weight: 700;
 }
 
+.checkoutStatus {
+  color: var(--navy);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.checkoutChecks {
+  margin-block-start: 0.75rem;
+}
+
 .checkoutChecks code,
 .pilotJob {
   overflow-wrap: anywhere;
