@@ -22,6 +22,15 @@ type ReferralCampaign = {
   referrals: number;
 };
 
+const transactionLabels: Record<keyof typeof labels, string> = {
+  platform_commission: "Platform earnings service fee",
+  wallet_commission: "Access Wallet service fee",
+  promotional_commission: "Service fee covered by promo credit",
+  instant_withdrawal_fee: "Instant withdrawal fee",
+  customer_payment: "Verified customer payment",
+  payment_needs_review: "Payment exception"
+};
+
 async function startLaunchCredit() {
   "use server";
   const supabase = await createClient();
@@ -154,23 +163,47 @@ export default async function AdminRevenue({ searchParams }: { searchParams: Pro
           <div><dt>Outstanding service fees · current balance</dt><dd>{money.format(report.outstanding_commission)}</dd></div>
         </dl>
         <p>Gross revenue includes collected service fees and successful instant withdrawal fees. Payment exceptions cover payments flagged for refund or recorded as duplicates. Confirmed refunds, chargebacks and Paystack processing costs are unavailable in this report.</p>
-        <h2>Transaction details</h2>
-        {report.entries.length === 0 ? <p>{totals.entry_count ? "No entries on this page." : "No entries in this period."}</p> :
-          <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Revenue transactions">
-            <table className={styles.table}>
-              <thead><tr><th scope="col">Date and time</th><th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Reference</th><th scope="col">Job ID</th></tr></thead>
-              <tbody>{report.entries.map(entry => (
-                <tr key={`${entry.kind}-${entry.id}`}>
-                  <td>{reportTime.format(new Date(entry.occurred_at))}</td><td>{labels[entry.kind]}</td>
-                  <td>{money.format(entry.amount_zar)}</td><td>{entry.reference ?? entry.id}</td><td>{entry.job_id ?? "—"}</td>
+        <section className={styles.transactions} aria-labelledby="revenue-transactions">
+          <h2 id="revenue-transactions">Transaction details</h2>
+          {report.entries.length === 0 ? <p>{totals.entry_count ? "No entries on this page." : "No entries in this period."}</p> : (
+            <table className={styles.table} role="table" aria-labelledby="revenue-transactions">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Transaction</th>
+                  <th scope="col" role="columnheader" className={styles.amount}>Amount</th>
+                  <th scope="col" role="columnheader" className={styles.dateColumn}>Date and time</th>
+                  <th scope="col" role="columnheader" className={styles.referenceColumn}>References</th>
                 </tr>
-              ))}</tbody>
+              </thead>
+              <tbody role="rowgroup">
+                {report.entries.map(entry => (
+                  <tr key={`${entry.kind}-${entry.id}`} role="row">
+                    <th scope="row" role="rowheader">{transactionLabels[entry.kind]}</th>
+                    <td role="cell" className={styles.amount}>{money.format(entry.amount_zar)}</td>
+                    <td role="cell" className={styles.transactionTime}>
+                      <time dateTime={entry.occurred_at}>{reportTime.format(new Date(entry.occurred_at))}</time>
+                    </td>
+                    <td role="cell" className={styles.referenceCell}>
+                      <details className={styles.references}>
+                        <summary>View references</summary>
+                        <dl className={styles.referenceList}>
+                          <div><dt>Reference</dt><dd><code>{entry.reference ?? entry.id}</code></dd></div>
+                          <div><dt>Job ID</dt><dd>{entry.job_id ? <code>{entry.job_id}</code> : "No linked job"}</dd></div>
+                        </dl>
+                      </details>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
-          </div>}
-        <nav className={styles.filters} aria-label="Revenue pages">
-          {page > 1 && <Link className="btn btn-outline-dark" href={`/admin/revenue?${period}&page=${page - 1}`}>Previous</Link>}
-          {offset + pageSize < totals.entry_count && <Link className="btn btn-outline-dark" href={`/admin/revenue?${period}&page=${page + 1}`}>Next</Link>}
-        </nav>
+          )}
+          {(page > 1 || offset + pageSize < totals.entry_count) && (
+            <nav className={styles.filters} aria-label="Revenue pages">
+              {page > 1 && <Link className="btn btn-outline-dark" href={`/admin/revenue?${period}&page=${page - 1}`}>Previous</Link>}
+              {offset + pageSize < totals.entry_count && <Link className="btn btn-outline-dark" href={`/admin/revenue?${period}&page=${page + 1}`}>Next</Link>}
+            </nav>
+          )}
+        </section>
       </>}
     </main>
   );
