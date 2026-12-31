@@ -10,6 +10,7 @@ import { liveBookingPayoutsEnabled } from "@/lib/paystack/live-booking-config";
 import ProfilePhotoSettings from "./profile-photo-settings";
 import HandymanReferrals, { type ReferralDashboard } from "./referrals";
 import HandymanProfileForm from "./profile-form";
+import MarketingPreferenceForm, { type MarketingPreference } from "./marketing-preference";
 import HandymanOfferForm from "./offer-form";
 import MarkEnRouteButton from "@/components/mark-en-route-button";
 import StartWorkButton from "@/components/start-work-button";
@@ -107,12 +108,13 @@ export default async function HandymanDashboard({ searchParams }: {
   if (!user) redirect("/login");
   const emailVerified = Boolean(user.email_confirmed_at);
 
-  const [{ data: profile }, { data: referralDashboard }] = await Promise.all([
+  const [{ data: profile }, { data: referralDashboard }, { data: marketingPreference }] = await Promise.all([
     supabase.from("profiles")
       .select("full_name, role, phone, services, service_areas, years_experience, bio, available, verification_status")
       .eq("id", user.id)
       .maybeSingle(),
-    supabase.rpc("handyman_referral_dashboard").abortSignal(AbortSignal.timeout(3000))
+    supabase.rpc("handyman_referral_dashboard").abortSignal(AbortSignal.timeout(3000)),
+    supabase.rpc("get_handyman_marketing_preference").abortSignal(AbortSignal.timeout(3000))
   ]);
 
   if (profile?.role !== "handyman") redirect("/account");
@@ -427,6 +429,7 @@ export default async function HandymanDashboard({ searchParams }: {
       {referralDashboard && <HandymanReferrals dashboard={referralDashboard as ReferralDashboard} />}
       <ProfilePhotoSettings handymanId={user.id} />
       <HandymanProfileForm profile={profile} />
+      {marketingPreference && <MarketingPreferenceForm initial={marketingPreference as MarketingPreference} />}
       {offersTransport && !vehicleError && <TransportVehicleForm handymanId={user.id} profile={vehicle as VehicleProfile | null} />}
       {((offersTransport && vehicleError) || (requestsVehicleForm && !offersTransport)) &&
         <section id="transport-vehicle" className="request-card">
