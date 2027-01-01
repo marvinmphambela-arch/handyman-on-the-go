@@ -11,17 +11,23 @@ import FairPriceGuidance from "../fairprice-guidance";
 type Offer = {
   id: string;
   amount_zar: number;
+  callout_fee_zar: number | null;
+  labour_amount_zar: number | null;
   message: string | null;
   estimated_arrival_minutes: number | null;
   status: string;
 };
+
+const offerColumns = "id, amount_zar, callout_fee_zar, labour_amount_zar, message, estimated_arrival_minutes, status";
 
 export default function HandymanOfferForm({ jobId, service, city, suburb, urgency, province, crewSize, hasProfilePhoto }: {
   hasProfilePhoto: boolean | null;
   jobId: string; service: string; city: string; suburb: string | null; urgency: string; province: string | null; crewSize: number;
 }) {
   const [offer, setOffer] = useState<Offer | null>(null);
-  const [amount, setAmount] = useState("");
+  const [callout, setCallout] = useState("");
+  const [labour, setLabour] = useState("");
+  const [otherCosts, setOtherCosts] = useState("");
   const [message, setMessage] = useState("");
   const transport = transportServices.includes(service);
   const [vehicleFeatureReady, setVehicleFeatureReady] = useState(false);
@@ -37,6 +43,10 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
   const [error, setError] = useState("");
   const [photoRequiredByServer, setPhotoRequiredByServer] = useState(false);
   const needsPhoto = photoRequiredByServer || (hasProfilePhoto === false && (!offer || offer.status === "rejected"));
+  const calloutFee = Number(callout);
+  const labourAmount = Number(labour);
+  const additionalCosts = Number(otherCosts);
+  const total = calloutFee + labourAmount + additionalCosts;
 
   useEffect(() => {
     let active = true;
@@ -46,7 +56,7 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
       if (!user) { if (active) { setError("Please sign in again."); setLoading(false); } return; }
       const [{ data, error: loadError }, { data: wallet }, { data: pendingDebits }] = await Promise.all([supabase
         .from("job_offers")
-        .select("id, amount_zar, message, estimated_arrival_minutes, status")
+        .select(offerColumns)
         .eq("job_id", jobId)
         .eq("handyman_id", user.id)
         .maybeSingle(), supabase.from("handyman_access_wallets").select("balance_zar").eq("handyman_id", user.id).maybeSingle(), supabase.from("handyman_access_wallet_transactions").select("amount_zar").eq("handyman_id", user.id).eq("transaction_type", "commission_debit").eq("status", "pending")]);
@@ -69,8 +79,13 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
       setPendingCommission((pendingDebits ?? []).reduce((sum, item) => sum + item.amount_zar, 0));
       if (loadError) setError("We couldn't load your offer. Please refresh the page.");
       else if (data) {
-        setOffer(data as Offer);
-        setAmount(String(data.amount_zar));
+        setOffer(data);
+        setCallout(data.callout_fee_zar?.toString() ?? "");
+        setLabour(data.labour_amount_zar?.toString() ?? "");
+        if (data.callout_fee_zar !== null && data.labour_amount_zar !== null) {
+          const remaining = data.amount_zar - data.callout_fee_zar - data.labour_amount_zar;
+          setOtherCosts(remaining > 0 ? String(remaining) : "");
+        }
         setMessage(data.message ?? "");
         setArrival(String(data.estimated_arrival_minutes ?? 60));
       }
@@ -86,56 +101,68 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (needsPhoto || needsVehicle) return;
+    if (saving || needsPhoto || needsVehicle) return;
     if (transport && vehicleFeatureReady && (!loadingIncluded || (service === RUBBLE_REMOVAL && !disposalIncluded))) {
       setError("Select what is included in your transport quote.");
       return;
     }
-    setSaving(true); setError(""); setNotice("");
-    const price = Number(amount);
     const eta = Number(arrival);
-    if (!Number.isSafeInteger(price) || price < 1) {
-      setError("Enter a whole-number offer greater than R0."); setSaving(false); return;
+    if (!callout || !labour || [calloutFee, labourAmount, additionalCosts].some(amount => !Number.isInteger(amount) || amount < 0)
+        || total < 1 || total > 2147483647) {
+      setError("Enter the call-out fee and labour in whole rand. The total must be greater than R0.");
+      return;
+    }
+    const workIncluded = message.trim();
+    if (!workIncluded || workIncluded.length > 500) {
+      setError("Describe the work included in your offer in up to 500 characters.");
+      return;
     }
     if (!Number.isInteger(eta) || eta < 1 || eta > 10080) {
-      setError("Enter an arrival estimate between 1 and 10,080 minutes."); setSaving(false); return;
+      setError("Enter an arrival estimate between 1 and 10,080 minutes.");
+      return;
     }
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setError("Please sign in again."); setSaving(false); return; }
-    const values = {
-      amount_zar: price,
-      message: message.trim() || null,
-      estimated_arrival_minutes: eta,
-      ...(transport && vehicleFeatureReady ? {
-        transport_loading_included: loadingIncluded === "true",
-        transport_disposal_included: service === RUBBLE_REMOVAL ? disposalIncluded === "true" : null,
-      } : {}),
-    };
-    const result = offer
-      ? await supabase.from("job_offers").update({ ...values, ...(offer.status === "rejected" ? { status: "pending" } : {}) }).eq("id", offer.id).eq("status", offer.status).select("id, amount_zar, message, estimated_arrival_minutes, status").single()
-      : await supabase.from("job_offers").insert({ job_id: jobId, handyman_id: user.id, ...values, status: "pending" }).select("id, amount_zar, message, estimated_arrival_minutes, status").single();
-    if (result.error || !result.data) {
-      if (result.error?.message === "transport_vehicle_profile_required") {
-        setNeedsVehicle(true);
-        setSaving(false);
-        return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { setError("Please sign in again."); return; }
+      const values = {
+        amount_zar: total,
+        callout_fee_zar: calloutFee,
+        labour_amount_zar: labourAmount,
+        message: workIncluded,
+        estimated_arrival_minutes: eta,
+        ...(transport && vehicleFeatureReady ? {
+          transport_loading_included: loadingIncluded === "true",
+          transport_disposal_included: service === RUBBLE_REMOVAL ? disposalIncluded === "true" : null,
+        } : {}),
+      };
+      const result = offer
+        ? await supabase.from("job_offers").update({ ...values, ...(offer.status === "rejected" ? { status: "pending" } : {}) }).eq("id", offer.id).eq("status", offer.status).select(offerColumns).single()
+        : await supabase.from("job_offers").insert({ job_id: jobId, handyman_id: user.id, ...values, status: "pending" }).select(offerColumns).single();
+      if (result.error || !result.data) {
+        if (result.error?.message === "transport_vehicle_profile_required") {
+          setNeedsVehicle(true);
+          return;
+        }
+        if (result.error?.message === "handyman_offer_profile_photo_required") {
+          setPhotoRequiredByServer(true);
+          return;
+        }
+        setError(result.error?.code === "23505"
+          ? "You already have an offer on this job. Refresh the page to load it."
+          : result.error
+            ? `Offer save failed (${result.error.code ?? "unknown"}): ${result.error.message}${result.error.details ? " — " + result.error.details : ""}`
+            : "The offer was not saved. Please refresh and try again.");
+      } else {
+        setOffer(result.data);
+        setNotice(offer?.status === "rejected" ? "Your revised offer has been resubmitted to the customer." : offer ? "Your pending offer has been updated." : "Your offer has been sent to the customer.");
       }
-      if (result.error?.message === "handyman_offer_profile_photo_required") {
-        setPhotoRequiredByServer(true);
-        setSaving(false);
-        return;
-      }
-      setError(result.error?.code === "23505"
-        ? "You already have an offer on this job. Refresh the page to load it."
-        : result.error
-          ? `Offer save failed (${result.error.code ?? "unknown"}): ${result.error.message}${result.error.details ? " — " + result.error.details : ""}`
-          : "The offer was not saved. Please refresh and try again.");
-    } else {
-      setOffer(result.data as Offer);
-      setNotice(offer?.status === "rejected" ? "Your revised offer has been resubmitted to the customer." : offer ? "Your pending offer has been updated." : "Your offer has been sent to the customer.");
+    } catch {
+      setError("We could not confirm your offer. Refresh the page to check it before trying again.");
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   if (loading) return <p className="form-hint">Checking your offer…</p>;
@@ -159,11 +186,24 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     {pendingCommission > 0 && <p className="form-error" role="alert">You have R{pendingCommission.toLocaleString("en-ZA")} in outstanding commission. Top up your Access Wallet to settle it before submitting another offer.</p>}
     {walletBalance < 10 && pendingCommission === 0 && <p className="form-error" role="alert">Your Access Wallet is below R10. Top up your wallet in the Earnings tab before submitting an offer.</p>}
     {fairPriceGuidanceEnabled && <FairPriceGuidance service={service} city={city} suburb={suburb} urgency={urgency} province={province} />}
-    <label className="field-label" htmlFor={`offer-price-${jobId}`}>Your price (R)</label>
-    <input id={`offer-price-${jobId}`} type="number" min="1" step="1" required value={amount} onChange={e => setAmount(e.target.value)} placeholder="e.g. 650" />
+    {offer && offer.callout_fee_zar === null && <p className="form-hint">Your previous total was R{offer.amount_zar.toLocaleString("en-ZA")}. Break down the charges when you update this offer.</p>}
+    <div className="offer-price-fields">
+      <div>
+        <label className="field-label" htmlFor={`offer-callout-${jobId}`}>Call-out fee (R)</label>
+        <input id={`offer-callout-${jobId}`} type="number" min="0" step="1" required value={callout} onChange={e => setCallout(e.target.value)} />
+      </div>
+      <div>
+        <label className="field-label" htmlFor={`offer-labour-${jobId}`}>Labour (R)</label>
+        <input id={`offer-labour-${jobId}`} type="number" min="0" step="1" required value={labour} onChange={e => setLabour(e.target.value)} />
+      </div>
+    </div>
+    <p className="form-hint offer-price-hint">Enter 0 when a charge does not apply.</p>
+    <label className="field-label" htmlFor={`offer-other-costs-${jobId}`}>Materials or other included costs (R, optional)</label>
+    <input id={`offer-other-costs-${jobId}`} type="number" min="0" step="1" value={otherCosts} onChange={e => setOtherCosts(e.target.value)} />
+    <p className="offer-price-total">Total offer <output aria-live="polite">R{total.toLocaleString("en-ZA")}</output></p>
     {crewSize > 1 && <p className="form-hint">Quote for the whole job and say how many people you’ll bring and which skills your crew can cover.</p>}
-    <label className="field-label" htmlFor={`offer-message-${jobId}`}>What does your quote include? (optional)</label>
-    <textarea id={`offer-message-${jobId}`} rows={3} maxLength={500} value={message} onChange={e => setMessage(e.target.value)} placeholder="Describe the work included and clarify whether materials or call-out charges are included." />
+    <label className="field-label" htmlFor={`offer-message-${jobId}`}>Describe the work included</label>
+    <textarea id={`offer-message-${jobId}`} rows={3} required maxLength={500} value={message} onChange={e => setMessage(e.target.value)} placeholder="e.g. Replace the tap washer and check for leaks. The washer is included." />
     {transport && vehicleFeatureReady && <>
       <label className="field-label" htmlFor={`offer-loading-${jobId}`}>Loading and unloading help</label>
       <select className="choice-select" id={`offer-loading-${jobId}`} required value={loadingIncluded} onChange={event => setLoadingIncluded(event.target.value)}>

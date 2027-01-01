@@ -11,13 +11,28 @@ export type CustomerOfferProfile = {
   photo_path?: string | null;
 };
 
+export type CustomerOffer = {
+  id: string;
+  status?: string;
+  amount_zar: number;
+  callout_fee_zar: number | null;
+  labour_amount_zar: number | null;
+  estimated_arrival_minutes: number | null;
+  message: string | null;
+};
+
 export default function CustomerOfferCard({ offer, profile, rating, transportJobStatus, children }: {
-  offer: { id: string; status?: string; amount_zar: number; estimated_arrival_minutes: number | null; message: string | null };
+  offer: CustomerOffer;
   profile?: CustomerOfferProfile;
   rating?: { average: number | null; review_count: number };
   transportJobStatus?: string;
   children?: ReactNode;
 }) {
+  const calloutFee = offer.callout_fee_zar;
+  const labour = offer.labour_amount_zar;
+  const itemised = calloutFee != null && labour != null;
+  const otherCosts = itemised ? offer.amount_zar - calloutFee - labour : 0;
+
   return <article className="review-summary customer-offer">
     <header className="customer-offer-provider">
       <HandymanProfilePhoto key={profile?.photo_path ?? ""} path={profile?.photo_path} preview />
@@ -28,12 +43,18 @@ export default function CustomerOfferCard({ offer, profile, rating, transportJob
       </div>
     </header>
     <dl className="customer-offer-metrics">
-      <div><dt>Offer price</dt><dd>R{offer.amount_zar.toLocaleString("en-ZA")}</dd></div>
+      <div><dt>Total offer</dt><dd>R{offer.amount_zar.toLocaleString("en-ZA")}</dd></div>
       <div><dt>Estimated arrival</dt><dd>{arrivalLabel(offer.estimated_arrival_minutes)}</dd></div>
+      {itemised && <>
+        <div><dt>Call-out fee</dt><dd>R{calloutFee.toLocaleString("en-ZA")}</dd></div>
+        <div><dt>Labour</dt><dd>R{labour.toLocaleString("en-ZA")}</dd></div>
+        {otherCosts > 0 && <div><dt>Other included costs</dt><dd>R{otherCosts.toLocaleString("en-ZA")}</dd></div>}
+      </>}
     </dl>
+    {!itemised && <p className="form-hint customer-offer-legacy">Price breakdown unavailable for this earlier offer.</p>}
     <div className="review-row">
-      <small>QUOTE DETAILS</small>
-      <p style={{ whiteSpace: "pre-wrap" }}>{offer.message?.trim() || "No details provided about what’s included."}</p>
+      <small>WORK INCLUDED</small>
+      <p className="customer-offer-scope">{offer.message?.trim() || "Work details unavailable for this offer."}</p>
     </div>
     {transportJobStatus && <TransportOfferVehicle key={`${offer.id}-${transportJobStatus}-${offer.status ?? ""}`}
       offerId={offer.id} revision={JSON.stringify([offer.amount_zar, offer.message, offer.estimated_arrival_minutes])} />}

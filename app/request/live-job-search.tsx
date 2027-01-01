@@ -6,25 +6,20 @@ import JobRadarVisual from "@/components/job-radar-visual";
 import CancelOpenRequestButton from "@/components/cancel-open-request-button";
 import AcceptOfferButton from "@/components/accept-offer-button";
 import { createClient } from "@/lib/supabase/client";
-import CustomerOfferCard, { type CustomerOfferProfile } from "@/components/customer-offer-card";
+import CustomerOfferCard, { type CustomerOffer, type CustomerOfferProfile } from "@/components/customer-offer-card";
 
 type SearchState = {
   job_status: string;
   matched_at_posting: boolean;
-  offers: ({
-    id: string;
-    amount_zar: number;
-    estimated_arrival_minutes: number | null;
-    message: string | null;
+  offers: (CustomerOffer & CustomerOfferProfile & {
     rating?: { average: number | null; review_count: number };
-  } & CustomerOfferProfile)[];
+  })[];
 };
 
-export default function LiveJobSearch({ jobId, title, location, photoWarning, transport }: {
+export default function LiveJobSearch({ jobId, title, location, transport }: {
   jobId: string;
   title: string;
   location: string;
-  photoWarning: string;
   transport?: boolean;
 }) {
   const refreshSearch = useRef<(() => void) | null>(null);
@@ -113,7 +108,6 @@ export default function LiveJobSearch({ jobId, title, location, photoWarning, tr
       <JobRadarVisual />
     </div>
     <div className="live-request-location"><strong>{title}</strong><span>{location}</span></div>
-    {photoWarning && <p className="form-error" role="alert">{photoWarning}</p>}
     {!isClosed && offers.length > 0 && <div className="job-list">
       <h3>Compare offers ({offers.length})</h3>
       {offers.map(offer => <CustomerOfferCard key={offer.id} offer={offer} profile={offer} rating={offer.rating} transportJobStatus={transport ? search?.job_status : undefined}>
