@@ -4,7 +4,7 @@ import BusinessWorkspace, { type CustomerBusiness } from "./business-workspace";
 import JobRequirements, { type JobRequirements as Requirements } from "@/components/job-requirements";
 import Link from "next/link";
 import HandymanProfilePhoto from "@/components/handyman-profile-photo";
-import CustomerOfferCard, { type CustomerOfferProfile } from "@/components/customer-offer-card";
+import CustomerOfferCard, { type CustomerOffer, type CustomerOfferProfile } from "@/components/customer-offer-card";
 import { redirect } from "next/navigation";
 import { businessWorkspaceEnabled } from "@/lib/business-workspace";
 import { createClient } from "@/lib/supabase/server";
@@ -23,11 +23,7 @@ import CustomerProfileForm from "./customer-profile-form";
 import BookingChatLink from "@/components/booking-chat-link";
 import type { BookingChatSummary } from "@/lib/booking-chat";
 
-type Offer = {
-  id: string;
-  amount_zar: number;
-  message: string | null;
-  estimated_arrival_minutes: number | null;
+type Offer = CustomerOffer & {
   status: string;
   created_at: string;
 };
@@ -77,7 +73,7 @@ export default async function AccountPage() {
 
   const { data, error } = await supabase
     .from("jobs")
-    .select("id, title, description, customer_business_id, site_type, crew_size, additional_skills, suburb, city, urgency, status, payment_method, safety_review_pending, handyman_en_route_at, handyman_arrived_at, cancellation_reason, cancellation_compensation_zar, replacement_handyman_decision, created_at, service_categories(name), job_offers(id, amount_zar, message, estimated_arrival_minutes, status, created_at)")
+    .select("id, title, description, customer_business_id, site_type, crew_size, additional_skills, suburb, city, urgency, status, payment_method, safety_review_pending, handyman_en_route_at, handyman_arrived_at, cancellation_reason, cancellation_compensation_zar, replacement_handyman_decision, created_at, service_categories(name), job_offers(id, amount_zar, callout_fee_zar, labour_amount_zar, message, estimated_arrival_minutes, status, created_at)")
     .eq("customer_id", user.id)
     .order("created_at", { ascending: false });
 
@@ -134,7 +130,7 @@ export default async function AccountPage() {
       <div className="request-heading"><div className="eyebrow">CUSTOMER DASHBOARD</div><h1>Welcome{profile?.full_name ? `, ${profile.full_name}` : ""}.</h1><p>Compare handyman offers and choose the one that works best for you.</p><p className="form-hint">Email verification: <strong>{emailVerified ? "Verified" : "Not verified"}</strong></p></div>
       <SharedNotificationCenter role="customer" />
       <div className="section-heading"><div><div className="eyebrow">YOUR HOME SERVICES</div><h2>My job requests</h2></div></div>
-      {error && <section className="request-card"><h2>We couldn't load your requests.</h2><p>Please refresh the page. If this continues, contact support.</p></section>}
+      {error && <section className="request-card"><h2>We couldn’t load your requests.</h2><p>Please refresh the page. If this continues, contact support.</p></section>}
       {!error && jobs.length === 0 && <section className="request-card completion"><h2>No job requests yet.</h2><p>When you post a home service request, it will appear here with any offers from handymen.</p></section>}
       {!error && jobs.length > 0 && (() => {
         const groups = [

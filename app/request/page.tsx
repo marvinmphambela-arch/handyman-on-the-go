@@ -4,7 +4,7 @@ import { searchGautengAddresses, splitAddressSearch } from "@/lib/gauteng-addres
 import DropOffAddress from "./drop-off-address";
 import { fairPriceGuidanceEnabled } from "@/lib/fairprice-visibility";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { recordWebsiteVisit } from "@/lib/website-visit";
 import { ArrowLeft, ArrowRight, Camera, Check, MapPin, Paperclip } from "lucide-react";
@@ -31,6 +31,14 @@ type BusinessSite = {
 
 const steps = ["The job", "Location", "Review"];
 const photoAccept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+const requiredPhotoMessage = "Add at least one clear photo showing what needs to be done.";
+
+type PendingRequest = {
+  id: string;
+  customerId: string;
+  photos: File[];
+  paths: string[];
+};
 
 export default function NewRequestPage() {
   const [step, setStep] = useState(0);
@@ -84,7 +92,8 @@ ${description.trim()}`
   const [jobLongitude, setJobLongitude] = useState<number | null>(null);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
-  const [photoUploadWarning, setPhotoUploadWarning] = useState("");
+  const pendingRequest = useRef<PendingRequest | null>(null);
+  const submitting = useRef(false);
   const [savedJobId, setSavedJobId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -156,7 +165,7 @@ ${description.trim()}`
       try {
         const results = await searchGautengAddresses(addressQuery, controller.signal);
         if (!controller.signal.aborted) setAddressSuggestions(results);
-      } catch (err) {
+      } catch {
         if (!controller.signal.aborted) {
           setAddressSuggestions([]);
           setAddressLookupFailed(true);
@@ -237,6 +246,10 @@ ${description.trim()}`
       setError(step === 0 ? (validCrewSize ? "Add a job title and a description of at least 20 characters." : "Enter a whole crew size of at least one.") : "Select an address suggestion, or enter the address and confirm the job location.");
       return;
     }
+    if (step === 0 && photos.length === 0) {
+      setError(requiredPhotoMessage);
+      return;
+    }
     setError("");
     setStep((current) => Math.min(2, current + 1));
   }
@@ -248,7 +261,7 @@ ${description.trim()}`
       setError("Please choose no more than 4 photos.");
       return;
     }
-    const invalidType = selected.find((file) => !allowedTypes.includes(file.type));
+    const invalidType = selected.find((file) => !file.size || !allowedTypes.includes(file.type));
     if (invalidType) {
       setError("Please choose JPG, PNG or WebP image files only.");
       return;
@@ -275,14 +288,52 @@ ${description.trim()}`
   }
 
   async function submitRequest() {
+    if (submitting.current || preparingPhoto) return;
+    if (photos.length === 0) {
+      setStep(0);
+      setError(requiredPhotoMessage);
+      return;
+    }
+    submitting.current = true;
     setSaving(true);
     setError("");
     try {
       const supabase = createClient();
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError || !authData.user) {
+      function showPostedRequest(jobId: string) {
+        setSavedJobId(jobId);
+        void recordWebsiteVisit().then(async (websiteVisitId) => {
+          if (websiteVisitId) {
+            await supabase.rpc("attribute_website_job", { p_job_id: jobId, p_visit_id: websiteVisitId });
+          }
+        }).catch(() => {});
+      }
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) {
         setError("Please sign in as a customer before submitting a job request.");
         return;
+      }
+
+      const pending = pendingRequest.current?.customerId === user.id ? pendingRequest.current : {
+        id: crypto.randomUUID(), customerId: user.id, photos: [], paths: [],
+      };
+      pendingRequest.current = pending;
+      if (pending.paths.length) {
+        const { data: posted, error: lookupError } = await supabase.from("jobs")
+          .select("id, title, suburb, city, service_categories(name)")
+          .eq("id", pending.id).eq("customer_id", user.id).maybeSingle();
+        if (lookupError) {
+          setError("We couldn’t check your last submission. Please try again.");
+          return;
+        }
+        if (posted) {
+          setTitle(posted.title);
+          setSuburb(posted.suburb ?? "");
+          setCity(posted.city);
+          const category = Array.isArray(posted.service_categories) ? posted.service_categories[0] : posted.service_categories;
+          if (category) setService(category.name);
+          showPostedRequest(posted.id);
+          return;
+        }
       }
 
       const { data: category, error: categoryError } = await supabase
@@ -296,72 +347,68 @@ ${description.trim()}`
         return;
       }
 
-      const { data: job, error: insertError } = await supabase.from("jobs").insert({
-        customer_id: authData.user.id,
-        service_category_id: category.id,
-        title: title.trim(),
-        description: jobDescription,
-        suburb: suburb.trim(),
-        city: city.trim(),
-        province: "Gauteng",
-        street_address: address.trim(),
-        ...serviceDetails,
-        private_site_notes: bookingNotes || null,
-        ...(businessId ? {
-          customer_business_id: businessId,
-          save_business_site_as: saveSiteAs.trim() || null
-        } : {}),
-        latitude: jobLatitude,
-        longitude: jobLongitude,
-        urgency,
-        payment_method: paymentMethod,
-      }).select("id").single();
-      if (insertError || !job) {
+      const bucket = supabase.storage.from("job-photos");
+      if (!pending.paths.length || pending.photos !== photos) {
+        if (pending.paths.length) await bucket.remove(pending.paths).catch(() => {});
+        pending.paths = [];
+        const paths: string[] = [];
+        try {
+          for (const file of photos) {
+            const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+            const path = `${pending.id}/${user.id}/${crypto.randomUUID()}.${extension}`;
+            paths.push(path);
+            const { error: uploadError } = await bucket.upload(path, file, { contentType: file.type, upsert: false });
+            if (uploadError) throw uploadError;
+          }
+        } catch {
+          await bucket.remove(paths).catch(() => {});
+          setError("We couldn’t upload your photos. Please try again or go back to choose different photos.");
+          return;
+        }
+        pending.photos = photos;
+        pending.paths = paths;
+      }
+
+      const { data: jobId, error: insertError } = await supabase.rpc("post_customer_job_with_photos", {
+        p_job_id: pending.id,
+        p_photo_paths: pending.paths,
+        p_job: {
+          service_category_id: category.id,
+          title: title.trim(),
+          description: jobDescription,
+          suburb: suburb.trim(),
+          city: city.trim(),
+          street_address: address.trim(),
+          ...serviceDetails,
+          private_site_notes: bookingNotes || null,
+          ...(businessId ? {
+            customer_business_id: businessId,
+            save_business_site_as: saveSiteAs.trim() || null
+          } : {}),
+          latitude: jobLatitude,
+          longitude: jobLongitude,
+          urgency,
+          payment_method: paymentMethod,
+        },
+      });
+      if (insertError || !jobId) {
+        if (insertError?.message === "job_request_photos_required") {
+          await bucket.remove(pending.paths).catch(() => {});
+          pending.paths = [];
+          setError("We couldn’t confirm your photos. Please try submitting again.");
+          return;
+        }
         setError(insertError?.message.includes("row-level security")
           ? "Your account does not have permission to submit this request. Please make sure you are signed in with a customer account."
           : "We couldn't save your request. Please try again.");
         return;
       }
 
-      void recordWebsiteVisit().then(async (websiteVisitId) => {
-        if (websiteVisitId) {
-          await supabase.rpc("attribute_website_job", { p_job_id: job.id, p_visit_id: websiteVisitId });
-        }
-      }).catch(() => {});
-
-      if (photos.length > 0) {
-        const uploadedPaths: string[] = [];
-        try {
-          for (const file of photos) {
-            const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-            const safeExtension = ["jpg", "jpeg", "png", "webp"].includes(extension) ? extension : "jpg";
-            const storagePath = `${job.id}/${crypto.randomUUID()}.${safeExtension}`;
-            const { error: uploadError } = await supabase.storage
-              .from("job-photos")
-              .upload(storagePath, file, { contentType: file.type, upsert: false });
-            if (uploadError) throw uploadError;
-            uploadedPaths.push(storagePath);
-          }
-
-          const { error: metadataError } = await supabase.from("job_photos").insert(
-            uploadedPaths.map((storage_path) => ({
-              job_id: job.id,
-              uploaded_by: authData.user.id,
-              storage_path,
-            }))
-          );
-          if (metadataError) throw metadataError;
-        } catch {
-          if (uploadedPaths.length > 0) {
-            await supabase.storage.from("job-photos").remove(uploadedPaths);
-          }
-          setPhotoUploadWarning("Your job request was saved, but the photos could not be uploaded. You can still continue to your account; please contact support if you need the photos attached.");
-        }
-      }
-      setSavedJobId(job.id);
+      showPostedRequest(jobId);
     } catch {
       setError("Something went wrong while saving your request. Please try again.");
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
@@ -371,7 +418,7 @@ ${description.trim()}`
     <div className="container request-shell">
       {!savedJobId && <div className="request-heading"><h1>Post a job</h1><p>Share a few details so nearby professionals can understand the job and make you an offer.</p></div>}
       {!savedJobId && <div className="progress-track">{steps.map((label, index) => <div className={index <= step ? "progress-step active" : "progress-step"} key={label}><span>{index < step ? <Check size={14}/> : index + 1}</span><small>{label}</small></div>)}</div>}
-      {savedJobId ? <LiveJobSearch jobId={savedJobId} title={title} location={[suburb, city].filter(Boolean).join(", ")} photoWarning={photoUploadWarning} transport={smallMove || rubbleRemoval} /> :
+      {savedJobId ? <LiveJobSearch jobId={savedJobId} title={title} location={[suburb, city].filter(Boolean).join(", ")} transport={smallMove || rubbleRemoval} /> :
       <section className="request-card">
         {step === 0 && <div className="form-step"><h2>What kind of help do you need?</h2><p className="form-hint">Choose the closest service and describe the work.</p>
           <label className="field-label" htmlFor="site-type">Where is the work?</label>
@@ -436,8 +483,9 @@ ${description.trim()}`
             placeholder="Include the details a provider needs to quote." rows={5} maxLength={descriptionLimit} />
           <div className="field-meta">{description.length}/{descriptionLimit} characters</div>
           <label className="field-label">How urgent is it?</label><div className="urgency-options">{[["standard","Standard","Schedule at a suitable time"],["urgent","Urgent","As soon as possible"],["emergency","Emergency","Needs immediate attention"]].map(([value,label,detail])=><button type="button" key={value} onClick={() => setUrgency(value)} className={urgency === value ? "urgency-option selected" : "urgency-option"}><b>{label}</b><small>{detail}</small></button>)}</div>
-          <p className="field-label" id="job-photos-label">Add photos (optional, up to 4)</p>
-          <div role="group" aria-labelledby="job-photos-label">
+          <p className="field-label" id="job-photos-label">Job photos (required)</p>
+          <p className="form-hint" id="job-photos-hint">{requiredPhotoMessage}</p>
+          <div role="group" aria-labelledby="job-photos-label" aria-describedby="job-photos-hint">
             <label className="upload-box" htmlFor="photos">
               <Paperclip size={18}/><span>Choose photos from your device</span>
               <small>JPG, PNG or WebP · Up to 4 photos · 10 MB maximum each</small>
@@ -554,7 +602,7 @@ ${description.trim()}`
           <div className="privacy-note">Your selected payment method will be saved with this request and shown to matching handymen before they make an offer. You can review offers before accepting one.</div>
         </div>}
         {error && <div className="form-error" role="alert">{error}{error.startsWith("Please sign in") && <> <Link href="/login">Sign in here</Link>.</>}</div>}
-        <div className="form-actions">{step > 0 && <button className="btn btn-outline-dark" type="button" disabled={saving} onClick={() => {setError("");setStep((current) => current - 1);}}>Back</button>}{step < 2 ? <button className="btn btn-orange" type="button" disabled={preparingPhoto} onClick={next}>Continue <ArrowRight size={16}/></button> : <button className="btn btn-orange" type="button" disabled={saving} onClick={submitRequest}>{saving ? "Saving..." : "Submit job request"} <Check size={16}/></button>}</div>
+        <div className="form-actions">{step > 0 && <button className="btn btn-outline-dark" type="button" disabled={saving} onClick={() => {setError("");setStep((current) => current - 1);}}>Back</button>}{step < 2 ? <button className="btn btn-orange" type="button" disabled={preparingPhoto} onClick={next}>Continue <ArrowRight size={16}/></button> : <button className="btn btn-orange" type="button" disabled={saving} onClick={submitRequest}>{saving ? "Posting request…" : "Submit job request"} <Check size={16}/></button>}</div>
       </section>}
     </div>
   </main>;
