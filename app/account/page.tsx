@@ -20,6 +20,8 @@ import ConfirmJobCompletionButton from "@/components/confirm-job-completion-butt
 import SharedNotificationCenter from "@/components/shared-notification-center";
 import ProfilePhotoSettings from "@/app/handyman/profile-photo-settings";
 import CustomerProfileForm from "./customer-profile-form";
+import BookingChatLink from "@/components/booking-chat-link";
+import type { BookingChatSummary } from "@/lib/booking-chat";
 
 type Offer = {
   id: string;
@@ -96,15 +98,17 @@ export default async function AccountPage() {
   const jobsWithOffers = jobs.filter(job => job.job_offers?.length).map(job => job.id);
   const offerIds = jobs.flatMap(job => (job.job_offers ?? []).map(offer => offer.id));
   const confirmedJobIds = jobs.filter(job => job.status === "confirmed").map(job => job.id);
-  const [{ data: offerProfiles }, { data: bookingAddresses, error: bookingAddressError }, { data: summaries }] = await Promise.all([
+  const [{ data: offerProfiles }, { data: bookingAddresses, error: bookingAddressError }, { data: summaries }, { data: chats }] = await Promise.all([
     jobsWithOffers.length
       ? supabase.rpc("get_customer_offer_details", { p_job_ids: jobsWithOffers })
       : { data: [] },
     confirmedJobIds.length
       ? supabase.rpc("get_private_job_details", { p_job_ids: confirmedJobIds })
       : { data: [], error: null },
-    offerIds.length ? supabase.rpc("get_offer_review_summaries", { p_offer_ids: offerIds }) : { data: [] }
+    offerIds.length ? supabase.rpc("get_offer_review_summaries", { p_offer_ids: offerIds }) : { data: [] },
+    offerIds.length ? supabase.rpc("list_booking_chats") : { data: [] },
   ]);
+  const chatByJob = new Map(((chats ?? []) as BookingChatSummary[]).map(chat => [chat.job_id, chat]));
   const addressByJob = new Map(
     ((bookingAddresses ?? []) as { job_id: string; street_address: string | null; private_site_notes: string | null }[]).map(row => [row.job_id, row] as const)
   );
@@ -143,9 +147,12 @@ export default async function AccountPage() {
         return <div className="customer-job-groups">{groups.map(group => {
           const groupJobs = jobs.filter(job => group.statuses.includes(visibleBookingStatus(job)));
           if (groupJobs.length === 0) return null;
+          const groupUnread = groupJobs.reduce((total, job) => total + (chatByJob.get(job.id)?.unread ?? 0), 0);
           return <details className="customer-job-group" key={group.title} open={group.statuses.includes("open") || group.statuses.includes("under_review")}>
             <summary className="customer-group-summary">
-              <span className="customer-group-copy"><strong>{group.title}</strong><small>{group.description}</small></span>
+              <span className="customer-group-copy"><strong>{group.title}</strong><small>{group.description}</small>
+                {groupUnread > 0 && <small>{groupUnread} unread chat {groupUnread === 1 ? "message" : "messages"}</small>}
+              </span>
               <span className="customer-group-count">{groupJobs.length}</span>
               <span className="customer-group-chevron" aria-hidden="true">⌄</span>
             </summary>
@@ -157,6 +164,7 @@ export default async function AccountPage() {
               const bookedHandyman = acceptedOffer ? profilesByOffer.get(acceptedOffer.id) : undefined;
               const bookedHandymanName = bookedHandyman?.handyman_name?.trim();
               const canChoose = job.status === "open" && !job.safety_review_pending && !acceptedOffer;
+              const chat = chatByJob.get(job.id);
               return <article className="request-card customer-job-card" id={`job-${job.id}`} tabIndex={-1} key={job.id}>
                 <div className="customer-job-topline"><div className="eyebrow">{category ?? "Home service"}</div><StatusBadge status={visibleBookingStatus(job)} /></div>
                 <h3 className="customer-job-title">{job.title}</h3>
@@ -167,6 +175,7 @@ export default async function AccountPage() {
                 <JobRequirements job={job} />
                 <div className={`payment-method-badge ${job.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{job.payment_method === "platform" ? "💳" : "🤝"}</span><span>{job.payment_method === "platform" ? "Platform Payment" : job.payment_method === "direct_eft" ? "Direct payment" : "Payment method not recorded"}</span></div>
                 <p className="customer-job-location">{job.suburb ? job.suburb + ", " : ""}{job.city} · {job.urgency}</p>
+                {chat && <div className="button-row"><BookingChatLink chat={chat} label="Message handyman" /></div>}
                 {job.safety_review_pending && <p className="privacy-note">This booking is paused. Only HGO support can resume or cancel it while it is under review.</p>}
                 <details className="customer-job-details">
                   <summary>{job.safety_review_pending ? "View booking details" : "View job details and actions"}</summary>

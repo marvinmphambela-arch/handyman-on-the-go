@@ -98,6 +98,7 @@ export default async function PoliciesPage() {
 
         <h3>Who can see your information</h3>
         <p>We share booking information with the people involved in the booking. A handyman you book can see your customer profile photo during an active booking. Customers can see a handyman’s profile photo on offers and confirmed bookings.</p>
+        <p>Booking chat lets the customer and selected handyman coordinate an active booking. HGO removes the chat messages from the platform when the booking ends or the selected handyman changes.</p>
         <p>HGO stores identity documents and verification selfies in private storage. Authorised HGO staff access them to review verification. HGO uses service providers to host the platform and process platform payments.</p>
 
         <h3>Processing outside South Africa</h3>
