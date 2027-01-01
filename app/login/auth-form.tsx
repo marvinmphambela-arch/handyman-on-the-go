@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { recordWebsiteVisit } from "@/lib/website-visit";
 
 type Role = "customer" | "handyman";
 
@@ -60,6 +61,7 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
       }
       const supabase = createClient();
       if (mode === "signup") {
+        const websiteVisitId = await recordWebsiteVisit();
         const callbackUrl = new URL("/auth/callback", window.location.origin);
         if (requestedRole) callbackUrl.searchParams.set("next", roleDestination[requestedRole]);
         const { data, error: authError } = await supabase.auth.signUp({
@@ -70,6 +72,7 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
               full_name: fullName.trim(),
               phone: phone.trim(),
               role,
+              ...(websiteVisitId ? { hgo_website_visit_id: websiteVisitId } : {}),
               ...(role === "handyman" && referralCode ? { handyman_referral_code: referralCode } : {}),
             }
           }

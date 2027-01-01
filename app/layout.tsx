@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import Link from "next/link";
+import WebsiteVisitTracker from "@/components/website-visit-tracker";
 import "./globals.css";
 
 const ipadViewportSizes = [
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             delete window.hgoInstallPrompt;
           });
         `}</Script>
+        <WebsiteVisitTracker />
         {children}
         <footer className="site-policy-footer">
           <nav className="container site-resources" aria-label="Help and policies">

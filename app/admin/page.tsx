@@ -156,6 +156,7 @@ export default async function AdminDashboard() {
         <AdminSection id="overview" eyebrow="01 · PLATFORM" title="Platform Overview" description="Marketplace performance and verified payment totals" accent="#07549a" open>
           <div className="button-row" style={{ marginBottom: 12 }}>
             <Link href="/admin/handymen/areas" prefetch={false} className="btn btn-outline-dark">Handymen by service area</Link>
+            <Link href="/admin/website-analytics" prefetch={false} className="btn btn-outline-dark">Website analytics</Link>
           </div>
           {statsError ? <p role="alert">Platform statistics could not be loaded: {statsError.message}</p> : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 12 }}>
             {[
