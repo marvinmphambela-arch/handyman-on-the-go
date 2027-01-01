@@ -1,0 +1,88 @@
+.ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.metrics > div {
+  padding: 14px;
+}
+
+.metrics dt {
+  color: #41536a;
+  font-size: 0.875rem;
+}
+
+.metrics dd {
+  margin: 4px 0 0;
+  color: var(--navy);
+  font-size: 1.65rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.daily h2, .breakdown h2 {
+  color: var(--navy);
+  font-size: 1.2rem;
+}
+
+.chart {
+  display: flex;
+  gap: 2px;
+  height: 100px;
+  border-bottom: 1px solid #cbd9e3;
+  margin: 12px 0;
+}
+
+.chart > div {
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  min-width: 0;
+}
+
+.chart span {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background-color: #1768a6;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.days > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.days dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown {
+  display: grid;
+  gap: 10px;
+}
+
+.breakdown p, .campaign {
+  color: #40556b;
+}
+
+.campaign {
+  display: block;
+  margin-top: 4px;
+  font-weight: 500;
+}

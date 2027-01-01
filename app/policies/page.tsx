@@ -90,6 +90,7 @@ export default async function PoliciesPage() {
         <h3>What we collect and why</h3>
         <p>We use your account and contact details to manage sign-in and help you use HGO. We use job descriptions, photos, locations, offers and booking records to match requests with handymen and help customers manage their bookings. We use payment records and support messages to help resolve payment, booking and safety concerns.</p>
         <p>Handymen submit an identity document and verification selfie so HGO can check their identity. Customers and handymen can also upload a profile photo.</p>
+        <p>HGO measures visits to its public pages using a visit identifier stored for your browser session. We record the entry page, traffic source and campaign labels. We use the identifier to count sign-ups, job requests and bookings from those visits in aggregate reports. This helps us understand how people find HGO and which campaigns lead to bookings.</p>
 
         <h3>Required and optional information</h3>
         <p>We need your name, email address and phone number to create your account. To post a job, provide a description and confirm the job location. You can leave out job photos and private access instructions.</p>

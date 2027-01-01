@@ -6,6 +6,7 @@ import { fairPriceGuidanceEnabled } from "@/lib/fairprice-visibility";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { recordWebsiteVisit } from "@/lib/website-visit";
 import { ArrowLeft, ArrowRight, Camera, Check, MapPin, Paperclip } from "lucide-react";
 import { businessWorkspaceEnabled } from "@/lib/business-workspace";
 import { prepareCameraPhoto } from "@/lib/prepare-camera-photo";
@@ -321,6 +322,12 @@ ${description.trim()}`
           : "We couldn't save your request. Please try again.");
         return;
       }
+
+      void recordWebsiteVisit().then(async (websiteVisitId) => {
+        if (websiteVisitId) {
+          await supabase.rpc("attribute_website_job", { p_job_id: job.id, p_visit_id: websiteVisitId });
+        }
+      }).catch(() => {});
 
       if (photos.length > 0) {
         const uploadedPaths: string[] = [];
