@@ -1,6 +1,7 @@
 import { createECDH, createHash, timingSafeEqual } from "node:crypto";
 import { sendNotification } from "web-push";
 import { supportCaseLink } from "@/lib/support-case-link";
+import { bookingChatNotificationLink } from "@/lib/booking-chat";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -12,6 +13,7 @@ const previews = new Map<string, { title: string; body: string }>([
   ["admin_profile_signup", { title: "New HGO signup", body: "Open Account Management to review the new profile." }],
   ["admin_support_message", { title: "New message for HGO Support", body: "Open the support case to read and respond." }],
   ["support_reply", { title: "HGO Support replied to your case", body: "Open your support case to read the reply." }],
+  ["booking_chat_message", { title: "New booking message", body: "Open the booking chat to read your message." }],
   ["new_matching_job", { title: "New job near you", body: "A job matching your services is open. View the request to make an offer." }],
   ["handyman_offer_received", { title: "Handyman offer received", body: "You have an offer to review. Open the request for the price and arrival estimate." }],
   ["offer_accepted", { title: "Your offer was accepted", body: "The customer confirmed your booking. Open the app for the job details." }],
@@ -71,10 +73,11 @@ export async function POST(request: Request) {
   if (subscriptionError) return new Response(null, { status: 503 });
 
   const caseHref = ["support_reply", "admin_support_message"].includes(notification.notification_type) ? supportCaseLink(notification.metadata) : null;
+  const chatHref = notification.notification_type === "booking_chat_message" ? bookingChatNotificationLink(notification.metadata) : null;
   const payload = JSON.stringify({
     id,
     ...previews.get(notification.notification_type),
-    href: caseHref ?? (notification.recipient_role === "admin"
+    href: chatHref ?? caseHref ?? (notification.recipient_role === "admin"
       ? notification.notification_type === "admin_support_message" ? "/support" : "/admin#accounts"
       : notification.recipient_role === "handyman" ? "/handyman" : "/account")
   });

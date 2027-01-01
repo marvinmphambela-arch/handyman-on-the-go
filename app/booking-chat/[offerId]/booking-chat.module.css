@@ -1,0 +1,139 @@
+.shell {
+  display: grid;
+  gap: 16px;
+}
+
+.topActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.heading h1 {
+  color: var(--navy);
+  font-size: clamp(1.6rem, 5vw, 2.1rem);
+}
+
+.heading p {
+  color: #41536a;
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.updateHeading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.updates h2,
+.chat h2 {
+  color: var(--navy);
+  font-size: 1.15rem;
+  margin: 0;
+}
+
+.updates ul {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+
+.updates li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: #314b61;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.updates small {
+  color: #52677a;
+}
+
+.chat {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.chat > button {
+  justify-self: start;
+}
+
+.empty {
+  background: #f3f7fa;
+  border-radius: 12px;
+  padding: 16px;
+  color: #41536a;
+  margin: 0;
+}
+
+.transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 55vh;
+  max-height: 55dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  padding: 2px;
+  margin: 0;
+}
+
+.mine,
+.theirs {
+  display: flex;
+  min-width: 0;
+}
+
+.mine {
+  justify-content: flex-end;
+}
+
+.bubble {
+  max-width: 88%;
+  padding: 10px 13px;
+  border-radius: 14px 14px 14px 4px;
+  background: #eff3f5;
+  color: #142f46;
+  overflow-wrap: anywhere;
+}
+
+.mine .bubble {
+  border-radius: 14px 14px 4px 14px;
+  background: #e6f2ff;
+}
+
+.bubble span {
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.bubble p {
+  white-space: pre-wrap;
+  line-height: 1.45;
+  margin: 4px 0;
+}
+
+.bubble time {
+  display: block;
+  font-size: 0.75rem;
+  color: #465f74;
+}
+
+.composer {
+  display: grid;
+  gap: 8px;
+}
+
+.composer button {
+  justify-self: end;
+}

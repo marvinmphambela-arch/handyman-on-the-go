@@ -24,6 +24,8 @@ import InstantWithdrawal from "./instant-withdrawal";
 import SharedNotificationCenter from "@/components/shared-notification-center";
 import JobPhotoGallery from "@/components/job-photo-gallery";
 import HandymanProfilePhoto from "@/components/handyman-profile-photo";
+import BookingChatLink from "@/components/booking-chat-link";
+import type { BookingChatSummary } from "@/lib/booking-chat";
 
 type DashboardJob = Requirements & {
   id: string;
@@ -182,7 +184,7 @@ export default async function HandymanDashboard({ searchParams }: {
     job.photoUrls = photoUrlsByJob.get(job.id) ?? [];
   }
   const bookings = (bookingsResult.data ?? []) as ActiveBooking[];
-  const [{ data: bookingAddresses, error: bookingAddressError }, customerProfiles] = await Promise.all([
+  const [{ data: bookingAddresses, error: bookingAddressError }, customerProfiles, { data: chats }] = await Promise.all([
     bookings.length
       ? supabase.rpc("get_private_job_details", { p_job_ids: bookings.map(booking => booking.id) })
       : { data: [], error: null },
@@ -192,7 +194,9 @@ export default async function HandymanDashboard({ searchParams }: {
       });
       return [booking.id, data as { name: string | null; average: number | null; count: number; photo_path: string | null } | null] as const;
     })),
+    bookings.length ? supabase.rpc("list_booking_chats") : { data: [] },
   ]);
+  const chatByJob = new Map(((chats ?? []) as BookingChatSummary[]).map(chat => [chat.job_id, chat]));
   const customerByBooking = new Map(customerProfiles);
   const addressByJob = new Map(
     ((bookingAddresses ?? []) as { job_id: string; street_address: string | null; private_site_notes: string | null }[]).map(row => [row.job_id, row] as const)
@@ -270,6 +274,7 @@ export default async function HandymanDashboard({ searchParams }: {
       {bookings.length === 0 ? <section className="request-card"><p className="privacy-note">No active bookings yet. When a customer accepts your offer, the booking will appear here automatically.</p></section> :
         <div className="job-list">{bookings.map(booking => {
           const customer = customerByBooking.get(booking.id);
+          const chat = chatByJob.get(booking.id);
           return <article className="request-card" id={`booking-${booking.id}`} key={booking.id}>
           <div className="handyman-booking-status"><StatusBadge status={booking.safety_review_pending ? "under_review" : booking.status} /><span className="capitalize">{booking.urgency}</span></div>
           <h3>{booking.title}</h3><div className={`payment-method-badge ${booking.payment_method === "platform" ? "payment-method-platform" : "payment-method-direct"}`}><span className="payment-method-icon" aria-hidden="true">{booking.payment_method === "platform" ? "💳" : "🤝"}</span><span>{booking.payment_method === "platform" ? "Platform Payment" : booking.payment_method === "direct_eft" ? "Direct payment" : "Payment method not recorded"}</span></div><p>{booking.description}</p>
@@ -286,6 +291,7 @@ export default async function HandymanDashboard({ searchParams }: {
             <div className="review-row"><small>AREA</small><b>{booking.suburb ? booking.suburb + ", " : ""}{booking.city}</b></div>
           </div>
           <div className="button-row customer-job-actions">
+            {chat && <BookingChatLink chat={chat} label="Message customer" />}
             {!booking.safety_review_pending && <Link href={`/support?safety=${booking.id}`} className="btn btn-safety">Safety concern</Link>}
             <Link href={`/support?job=${booking.id}`} className="btn btn-navy">Get help</Link>
           </div>

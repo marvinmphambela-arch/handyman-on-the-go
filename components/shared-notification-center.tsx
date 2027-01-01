@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supportCaseLink } from "@/lib/support-case-link";
+import { bookingChatNotificationLink } from "@/lib/booking-chat";
 import PushNotificationSettings from "./push-notification-settings";
 import { createClient } from "@/lib/supabase/client";
 
@@ -22,6 +23,7 @@ type NotificationRow = {
 const styles: Record<string, { icon: string; tone: string }> = {
   booking_under_review: { icon: "ℹ️", tone: "muted" },
   support_reply: { icon: "💬", tone: "offer" },
+  booking_chat_message: { icon: "💬", tone: "offer" },
   handyman_offer_received: { icon: "💬", tone: "offer" },
   new_matching_job: { icon: "🧰", tone: "success" },
   offer_accepted: { icon: "🎉", tone: "success" },
@@ -108,7 +110,7 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
         if (
           payload.eventType === "INSERT" &&
           payload.new.recipient_role === role &&
-          ["handyman_offer_received", "offer_accepted", "offer_not_selected", "handyman_arrival_requested", "customer_confirmed_start"].includes(payload.new.notification_type)
+          ["handyman_offer_received", "offer_accepted", "offer_not_selected", "handyman_arrival_requested", "customer_confirmed_start", "booking_chat_message"].includes(payload.new.notification_type)
         ) {
           router.refresh();
         }
@@ -184,7 +186,8 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
                   const style = styles[item.notification_type] ?? { icon: "🔔", tone: "muted" };
                   const isNewJob = item.notification_type === "new_matching_job";
                   const caseHref = ["support_reply", "admin_support_message"].includes(item.notification_type) ? supportCaseLink(item.metadata) : null;
-                  const href = caseHref ?? (role === "admin"
+                  const chatHref = item.notification_type === "booking_chat_message" ? bookingChatNotificationLink(item.metadata) : null;
+                  const href = chatHref ?? caseHref ?? (role === "admin"
                     ? item.notification_type === "admin_support_message" ? "/support" : "/admin#accounts"
                     : isNewJob
                     ? "/handyman#new-jobs"
@@ -206,7 +209,7 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
                         <div className="shared-notification-actions">
                           <Link href={href} onClick={(event) => {
                             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                            if (!caseHref && role === "customer" && item.job_id) {
+                            if (!chatHref && !caseHref && role === "customer" && item.job_id) {
                               const card = document.getElementById(`job-${item.job_id}`);
                               if (card) {
                                 event.preventDefault();
@@ -222,7 +225,7 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
                               }
                             }
                             if (!item.read_at) void markAsRead(item.id);
-                          }}>{role === "admin" ? item.notification_type === "admin_support_message" ? "Open support case" : "View accounts" : caseHref ? "View reply" : isNewJob ? "View job opportunities" : "View booking"}</Link>
+                          }}>{chatHref ? "Open chat" : role === "admin" ? item.notification_type === "admin_support_message" ? "Open support case" : "View accounts" : caseHref ? "View reply" : isNewJob ? "View job opportunities" : "View booking"}</Link>
                           {!item.read_at && <button type="button" onClick={() => void markAsRead(item.id)}>Mark as read</button>}
                         </div>
                       </div>
