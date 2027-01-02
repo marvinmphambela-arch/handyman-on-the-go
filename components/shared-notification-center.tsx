@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supportCaseLink } from "@/lib/support-case-link";
 import { bookingChatNotificationLink } from "@/lib/booking-chat";
+import { handymanVerificationReminder } from "@/lib/handyman-verification-notification";
 import PushNotificationSettings from "./push-notification-settings";
 import { createClient } from "@/lib/supabase/client";
 
@@ -24,6 +25,7 @@ const styles: Record<string, { icon: string; tone: string }> = {
   booking_under_review: { icon: "ℹ️", tone: "muted" },
   support_reply: { icon: "💬", tone: "offer" },
   booking_chat_message: { icon: "💬", tone: "offer" },
+  [handymanVerificationReminder.type]: { icon: "🪪", tone: "offer" },
   handyman_offer_received: { icon: "💬", tone: "offer" },
   new_matching_job: { icon: "🧰", tone: "success" },
   offer_accepted: { icon: "🎉", tone: "success" },
@@ -185,9 +187,10 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
                 {items.map(item => {
                   const style = styles[item.notification_type] ?? { icon: "🔔", tone: "muted" };
                   const isNewJob = item.notification_type === "new_matching_job";
+                  const isVerificationReminder = role === "handyman" && item.notification_type === handymanVerificationReminder.type;
                   const caseHref = ["support_reply", "admin_support_message"].includes(item.notification_type) ? supportCaseLink(item.metadata) : null;
                   const chatHref = item.notification_type === "booking_chat_message" ? bookingChatNotificationLink(item.metadata) : null;
-                  const href = chatHref ?? caseHref ?? (role === "admin"
+                  const href = isVerificationReminder ? handymanVerificationReminder.href : chatHref ?? caseHref ?? (role === "admin"
                     ? item.notification_type === "admin_support_message" ? "/support" : "/admin#accounts"
                     : isNewJob
                     ? "/handyman#new-jobs"
@@ -225,7 +228,7 @@ export default function SharedNotificationCenter({ role }: { role: "customer" | 
                               }
                             }
                             if (!item.read_at) void markAsRead(item.id);
-                          }}>{chatHref ? "Open chat" : role === "admin" ? item.notification_type === "admin_support_message" ? "Open support case" : "View accounts" : caseHref ? "View reply" : isNewJob ? "View job opportunities" : "View booking"}</Link>
+                          }}>{isVerificationReminder ? "Open Identity Verification" : chatHref ? "Open chat" : role === "admin" ? item.notification_type === "admin_support_message" ? "Open support case" : "View accounts" : caseHref ? "View reply" : isNewJob ? "View job opportunities" : "View booking"}</Link>
                           {!item.read_at && <button type="button" onClick={() => void markAsRead(item.id)}>Mark as read</button>}
                         </div>
                       </div>
