@@ -36,8 +36,6 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
   const [disposalIncluded, setDisposalIncluded] = useState("");
   const [arrival, setArrival] = useState("60");
   const [loading, setLoading] = useState(true);
-  const [walletBalance, setWalletBalance] = useState(0);
-  const [pendingCommission, setPendingCommission] = useState(0);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -54,12 +52,12 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { if (active) { setError("Please sign in again."); setLoading(false); } return; }
-      const [{ data, error: loadError }, { data: wallet }, { data: pendingDebits }] = await Promise.all([supabase
+      const { data, error: loadError } = await supabase
         .from("job_offers")
         .select(offerColumns)
         .eq("job_id", jobId)
         .eq("handyman_id", user.id)
-        .maybeSingle(), supabase.from("handyman_access_wallets").select("balance_zar").eq("handyman_id", user.id).maybeSingle(), supabase.from("handyman_access_wallet_transactions").select("amount_zar").eq("handyman_id", user.id).eq("transaction_type", "commission_debit").eq("status", "pending")]);
+        .maybeSingle();
       if (transport) {
         const [vehicle, quote] = await Promise.all([
           supabase.from("transport_vehicle_profiles").select("*").eq("handyman_id", user.id).maybeSingle(),
@@ -75,8 +73,6 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
         setDisposalIncluded(quote.data?.transport_disposal_included == null ? "" : String(quote.data.transport_disposal_included));
       }
       if (!active) return;
-      setWalletBalance(wallet?.balance_zar ?? 0);
-      setPendingCommission((pendingDebits ?? []).reduce((sum, item) => sum + item.amount_zar, 0));
       if (loadError) setError("We couldn't load your offer. Please refresh the page.");
       else if (data) {
         setOffer(data);
@@ -182,9 +178,7 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
   return <form className="offer-form" onSubmit={submit}>
     <h3>{offer?.status === "rejected" ? "Revise your offer" : offer ? "Update your offer" : "Make an offer"}</h3>
     {offer?.status === "rejected" && <p className="form-hint">Your previous offer was declined. You can change your price or details and send a revised offer while this job remains open.</p>}
-    <p className="form-hint">Access Wallet balance: <strong>R{walletBalance.toLocaleString("en-ZA")}</strong>. You need at least R10 to submit an offer.</p>
-    {pendingCommission > 0 && <p className="form-error" role="alert">You have R{pendingCommission.toLocaleString("en-ZA")} in outstanding commission. Top up your Access Wallet to settle it before submitting another offer.</p>}
-    {walletBalance < 10 && pendingCommission === 0 && <p className="form-error" role="alert">Your Access Wallet is below R10. Top up your wallet in the Earnings tab before submitting an offer.</p>}
+    <p className="form-hint">You can send offers with a R0 Access Wallet balance. HGO charges a service fee on completed jobs.</p>
     {fairPriceGuidanceEnabled && <FairPriceGuidance service={service} city={city} suburb={suburb} urgency={urgency} province={province} />}
     {offer && offer.callout_fee_zar === null && <p className="form-hint">Your previous total was R{offer.amount_zar.toLocaleString("en-ZA")}. Break down the charges when you update this offer.</p>}
     <div className="offer-price-fields">
@@ -231,6 +225,6 @@ export default function HandymanOfferForm({ jobId, service, city, suburb, urgenc
     </select>
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="privacy-note" role="status">{notice}</p>}
-    <button className="btn btn-orange" type="submit" disabled={saving || walletBalance < 10 || pendingCommission > 0}>{saving ? "Saving…" : offer?.status === "rejected" ? "Resubmit revised offer" : offer ? "Update my offer" : "Send my offer"}</button>
+    <button className="btn btn-orange" type="submit" disabled={saving}>{saving ? "Saving…" : offer?.status === "rejected" ? "Resubmit revised offer" : offer ? "Update my offer" : "Send my offer"}</button>
   </form>;
 }
