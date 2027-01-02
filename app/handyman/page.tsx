@@ -368,7 +368,7 @@ export default async function HandymanDashboard({ searchParams }: {
     <span className="earnings-summary-total">Balance R{accessWalletBalance.toLocaleString("en-ZA")}</span>
   </summary>
   <section className="request-card earnings-inner-card">
-    <p>Use your Access Wallet to keep your account ready for offers.</p>
+    <p>Use your Access Wallet to pay service fees on completed jobs.</p>
     {launchCredit && (
       <p className="privacy-note">
         {launchCredit.granted_at
