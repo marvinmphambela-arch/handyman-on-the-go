@@ -22,11 +22,11 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Install Android 16 SDK
-        run: sdkmanager 'platforms;android-36'
       - name: Check and build Android packages
         run: gradle -p android --no-daemon :app:lintDebug :app:assembleDebug :app:bundleRelease
       - uses: actions/upload-artifact@v4
