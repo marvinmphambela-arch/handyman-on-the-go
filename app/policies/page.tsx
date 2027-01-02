@@ -64,7 +64,7 @@ export default async function PoliciesPage() {
       <section className="request-card" id="pricing">
         <h2>Pricing structure</h2>
         <p>Independent providers set their own quotes in South African rand. Compare the offers you receive and review the quoted price and what it covers before booking. Where available, FairPrice provides a guide to labour costs for the service and area. The accepted offer sets the agreed price.</p>
-        <p>HGO charges providers {serviceFee}. Providers use the Access Wallet for applicable service fees and can see their balance and transactions in Earnings.</p>
+        <p>HGO charges providers {serviceFee} on completed jobs. Verified providers can send offers with a R0 Access Wallet balance and view their service fees, wallet balance and transactions in Earnings.</p>
       </section>
       <section className="request-card" id="payments">
         <h2>Payment process</h2>

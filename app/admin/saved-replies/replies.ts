@@ -19,7 +19,7 @@ What kind of work do you do, and which areas do you cover? If you’d like to jo
   {
     category: "Joining as a handyman",
     title: "How much is sign-up and what are credits?",
-    body: "Creating an account is free. If by credits you mean the Access Wallet, the minimum top-up is R100, and handymen need at least R10 in their wallet to send an offer. That R10 is a minimum balance, not a charge per offer."
+    body: "Creating an account is free. Once verified, you can send offers with a R0 Access Wallet balance. Your Access Wallet credits go towards HGO service fees on completed jobs. If you choose to top up, the minimum top-up is R100."
   },
   {
     category: "Joining as a handyman",
