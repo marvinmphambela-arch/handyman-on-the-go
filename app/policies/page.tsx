@@ -64,7 +64,7 @@ export default async function PoliciesPage() {
       <section className="request-card" id="pricing">
         <h2>Pricing structure</h2>
         <p>Independent providers set their own quotes in South African rand. Compare the offers you receive and review the quoted price and what it covers before booking. Where available, FairPrice provides a guide to labour costs for the service and area. The accepted offer sets the agreed price.</p>
-        <p>HGO charges providers {serviceFee}. Providers use the Access Wallet for applicable service fees and can see their balance and transactions in Earnings.</p>
+        <p>HGO charges providers {serviceFee} on completed jobs. Verified providers can send offers with a R0 Access Wallet balance and view their service fees, wallet balance and transactions in Earnings.</p>
       </section>
       <section className="request-card" id="payments">
         <h2>Payment process</h2>
@@ -93,7 +93,7 @@ export default async function PoliciesPage() {
         <p>HGO measures visits to its public pages using a visit identifier stored for your browser session. We record the entry page, traffic source and campaign labels. We use the identifier to count sign-ups, job requests and bookings from those visits in aggregate reports. This helps us understand how people find HGO and which campaigns lead to bookings.</p>
 
         <h3>Required and optional information</h3>
-        <p>We need your name, email address and phone number to create your account. To post a job, provide a description and confirm the job location. You can leave out job photos and private access instructions.</p>
+        <p>We need your name, email address and phone number to create your account. To post a job, provide a description, add at least one photo and confirm the job location. Private access instructions are optional.</p>
         <p>Handymen must submit an identity document and selfie to complete identity verification. Without verification, they cannot receive matching job requests or send offers. Handymen also need a profile photo to send offers. Customer profile photos are optional.</p>
 
         <h3>Who can see your information</h3>
@@ -112,7 +112,7 @@ export default async function PoliciesPage() {
           <li><strong>Profile photos.</strong> Customers can remove their profile photo in their account. Handymen can ask HGO Support to change or remove theirs. HGO aims to remove your photo from active storage within 30 days of account closure or approval of a deletion request.</li>
         </ul>
         <p>HGO may keep relevant information longer where needed for an investigation, an active dispute or a legal obligation. HGO reviews these cases and removes the information when there is no longer a lawful reason to keep it.</p>
-        <p>To ask how long we hold your information, request access, correction or deletion, or ask us to review a verification decision, email <a href={supportEmailHref}>HGO Support</a>. Include the email address linked to your HGO account and describe your request.</p>
+        <p>To delete your account and associated personal data, use the <Link href="/delete-account">account deletion page</Link>. To request access or correction, ask about retention or ask for a review of a verification decision, email <a href={supportEmailHref}>HGO Support</a> with the email address on your HGO account.</p>
         <p>You may also lodge a complaint with South Africa’s <a href="https://inforegulator.org.za/complaints/">Information Regulator</a> about how HGO handles your personal information.</p>
       </section>
       <section className="request-card" id="contact">

@@ -26,6 +26,7 @@ export default function BookingChat({ initial }: { initial: BookingConversation 
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [sending, setSending] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [savingBlock, setSavingBlock] = useState(false);
   const requestNumber = useRef(0);
   const checking = useRef(false);
   const ended = useRef(false);
@@ -61,8 +62,13 @@ export default function BookingChat({ initial }: { initial: BookingConversation 
           closeChat();
           return;
         }
+        if (next.chat_blocked) {
+          setDraft("");
+          sendAttempt.current = null;
+        }
         setChat(previous => {
           if (!previous) return null;
+          if (next.chat_blocked) return next;
           const joined = next.messages.some(message => previous.messages.some(old => old.id === message.id));
           return joined ? {
             ...next, messages: mergeMessages(previous.messages, next.messages), has_older: previous.has_older,
@@ -121,7 +127,7 @@ export default function BookingChat({ initial }: { initial: BookingConversation 
 
   async function showEarlier() {
     const before = chat?.messages[0]?.id;
-    if (!before || loadingOlder) return;
+    if (!before || loadingOlder || chat?.chat_blocked) return;
     setLoadingOlder(true);
     setError("");
     try {
@@ -139,14 +145,46 @@ export default function BookingChat({ initial }: { initial: BookingConversation 
           return;
         }
         heightBeforePaging.current = transcript.current?.scrollHeight ?? null;
-        setChat(current => current ? {
-          ...current, messages: mergeMessages(page.messages, current.messages), has_older: page.has_older,
-        } : null);
+        setChat(current => {
+          if (!current || current.chat_blocked) return current;
+          if (page.chat_blocked) return page;
+          return { ...current, messages: mergeMessages(page.messages, current.messages), has_older: page.has_older };
+        });
       }
     } catch {
       setError("Earlier messages couldn’t load. Please try again.");
     } finally {
       setLoadingOlder(false);
+    }
+  }
+
+  async function changeBlock() {
+    if (!chat || savingBlock) return;
+    const blocked = !chat.blocked_by_viewer;
+    setSavingBlock(true);
+    setError("");
+    try {
+      const { error: blockError } = await supabase.rpc("set_booking_chat_block", {
+        p_chat_id: initial.chat_id,
+        p_blocked: blocked,
+      });
+      if (blockError?.code === "42501") {
+        closeChat();
+        return;
+      }
+      if (blockError) throw blockError;
+      if (blocked) {
+        sendAttempt.current = null;
+        setDraft("");
+        setChat(current => current && {
+          ...current, can_send: false, chat_blocked: true, blocked_by_viewer: true, messages: [], has_older: false,
+        });
+      }
+      await refresh();
+    } catch {
+      setError("We couldn’t update messaging. Please try again.");
+    } finally {
+      setSavingBlock(false);
     }
   }
 
@@ -165,6 +203,7 @@ export default function BookingChat({ initial }: { initial: BookingConversation 
         closeChat();
       } else if (sendError) {
         setError(sendError.code === "22023" ? sendError.message : "Your message couldn’t be confirmed. Please try again.");
+        if (sendError.code === "22023") await refresh();
       } else {
         sendAttempt.current = null;
         setDraft("");
@@ -209,11 +248,20 @@ export default function BookingChat({ initial }: { initial: BookingConversation 
 
         <section className={`request-card ${styles.chat}`} aria-label="Booking messages">
           <h2>Messages</h2>
-          <p className="form-hint">Messages are available while the booking is active.</p>
+          <div className={styles.topActions}>
+            <Link href={`/support?job=${chat.job_id}&report=chat`} className="btn btn-outline-dark">Report chat</Link>
+            {typeof chat.chat_blocked === "boolean" &&
+              <button type="button" className="btn btn-outline-dark" disabled={savingBlock} onClick={() => void changeBlock()}>
+                {savingBlock ? "Saving…" : chat.blocked_by_viewer ? "Unblock messages" : "Block messages"}
+              </button>}
+          </div>
+          {chat.chat_blocked ? <p role="status" className="privacy-note">
+            {chat.blocked_by_viewer ? "You’ve blocked messages with this person." : "Messaging is unavailable for this booking."}
+          </p> : <p className="form-hint">Messages are available while the booking is active.</p>}
           {chat.has_older && <button type="button" className="btn btn-outline-dark" disabled={loadingOlder} onClick={() => void showEarlier()}>
             {loadingOlder ? "Loading…" : "Load earlier messages"}
           </button>}
-          {chat.messages.length === 0 ? <p className={styles.empty}>Start the conversation when you’re ready.</p> :
+          {chat.chat_blocked ? null : chat.messages.length === 0 ? <p className={styles.empty}>Start the conversation when you’re ready.</p> :
             <ol ref={transcript} className={styles.transcript} aria-label="Chat history" tabIndex={0}
               onScroll={event => {
                 const list = event.currentTarget;
@@ -236,7 +284,7 @@ export default function BookingChat({ initial }: { initial: BookingConversation 
             <button type="submit" className="btn btn-orange" disabled={sending || !draft.trim()}>
               {sending ? "Sending…" : "Send message"}
             </button>
-          </form> : <p className="privacy-note">Messaging is paused for this booking. Use Get help to contact HGO Support.</p>}
+          </form> : !chat.chat_blocked && <p className="privacy-note">Messaging is paused for this booking. Use Get help to contact HGO Support.</p>}
         </section>
       </>}
     </div>

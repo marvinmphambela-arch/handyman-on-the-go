@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -111,5 +112,6 @@ export default function CustomerProfileForm({
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="btn btn-orange" type="submit" disabled={busy}>{busy ? "Saving..." : "Save Changes"}</button>
     </form>}
+    <div className="button-row"><Link href="/delete-account" className="btn btn-outline-dark">Delete account</Link></div>
   </section>;
 }

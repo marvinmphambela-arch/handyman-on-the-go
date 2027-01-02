@@ -368,7 +368,7 @@ export default async function HandymanDashboard({ searchParams }: {
     <span className="earnings-summary-total">Balance R{accessWalletBalance.toLocaleString("en-ZA")}</span>
   </summary>
   <section className="request-card earnings-inner-card">
-    <p>Use your Access Wallet to keep your account ready for offers.</p>
+    <p>Use your Access Wallet to pay service fees on completed jobs.</p>
     {launchCredit && (
       <p className="privacy-note">
         {launchCredit.granted_at
@@ -444,6 +444,7 @@ export default async function HandymanDashboard({ searchParams }: {
             ? <p role="status">Vehicle details are currently unavailable. Refresh the page or <Link href="/support">contact HGO Support</Link>.</p>
             : <p>Choose Edit Profile above and save Rubble Removal or Small House &amp; Office Moves to add your vehicle.</p>}
         </section>}
+      <div className="button-row"><Link href="/delete-account" className="btn btn-outline-dark">Delete account</Link></div>
 
         </>}
       />

@@ -9,7 +9,7 @@ import styles from "./support.module.css";
 export const metadata = { title: "Support | Handyman on the Go" };
 
 const statuses = { open: "Open", awaiting_customer: "Awaiting your reply", resolved: "Resolved" };
-const categories = { booking: "Booking", payment: "Payment", payout: "Payout", account: "Account", other: "Other", safety: "Safety concern" };
+const categories = { booking: "Booking", payment: "Payment", payout: "Payout", account: "Account", other: "Other", safety: "Safety concern", account_deletion: "Account deletion" };
 const pageSize = 25;
 const safetyPreviewSize = 5;
 
@@ -92,9 +92,10 @@ export default async function SupportPage({ searchParams }: {
   const home = admin ? "/admin" : profile?.role === "handyman" ? "/handyman" : "/account";
   const safetyJobId = (profile?.role === "handyman" || profile?.role === "customer") ? uuid(params.safety) : undefined;
   const jobId = safetyJobId ?? uuid(params.job);
+  const reportChat = !staff && !safetyJobId && Boolean(jobId) && params.report === "chat";
   const payoutId = jobId ? undefined : uuid(params.payout);
   const status = staff && params.status !== "all"
-    ? (params.status === "resolved" || params.status === "awaiting_customer" || params.status === "safety" || (hasEscalations && params.status === "escalated") ? params.status : "open")
+    ? (params.status === "resolved" || params.status === "awaiting_customer" || params.status === "safety" || params.status === "account_deletion" || (hasEscalations && params.status === "escalated") ? params.status : "open")
     : "all";
   const requestedPage = Number(params.page ?? 1);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 4000 ? requestedPage : 1;
@@ -157,9 +158,10 @@ export default async function SupportPage({ searchParams }: {
 
   let queue = supabase.from("support_cases").select("id, subject, category, status, updated_at");
   if (status === "escalated") queue = queue.not("escalated_at", "is", null).neq("status", "resolved");
+  else if (status === "account_deletion") queue = queue.eq("category", "account_deletion").neq("status", "resolved");
   else if (staff) queue = queue.or("category.neq.safety,status.eq.resolved");
   else queue = queue.eq("requester_id", user.id);
-  if (status !== "all" && status !== "escalated" && !safetyOnly) queue = queue.eq("status", status);
+  if (status === "open" || status === "awaiting_customer" || status === "resolved") queue = queue.eq("status", status);
   const [{ data: cases, error: queueError }, safetyResult] = await Promise.all([
     showQueue && !safetyOnly
       ? queue.order("updated_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + pageSize)
@@ -189,6 +191,8 @@ export default async function SupportPage({ searchParams }: {
         {staff && selected.category === "safety" && selected.status !== "resolved" &&
           <p><span className="support-safety-badge">High priority</span></p>}
         <p>{reference(selected.id)} · {categories[selected.category as keyof typeof categories]} · {labelStatus(selected.status as keyof typeof statuses)}</p>
+        {staff && selected.category === "account_deletion" && selected.status !== "resolved" &&
+          <p className="form-hint">Verify the requester and check outstanding bookings, balances, payouts and retention requirements before closing this request.</p>}
         {admin && <p className="form-hint">Requester ID {selected.requester_id}</p>}
         {selected.job_id && <p className="form-hint">
           Booking {contact?.job_title || related?.job_title || selected.job_id}
@@ -230,17 +234,18 @@ export default async function SupportPage({ searchParams }: {
               target="_blank" rel="noopener noreferrer">View screenshot</a>}
         </article>)}</div>
         {!messageError && (!coordinator || selected.status !== "resolved") && <CaseForm key={selected.id} admin={admin} coordinator={coordinator} caseId={selected.id}
-          canAttachScreenshot={screenshotsEnabled && !staff && selected.category !== "safety" && selected.requester_id === user.id}
+          canAttachScreenshot={screenshotsEnabled && !staff && selected.category !== "safety" && selected.category !== "account_deletion" && selected.requester_id === user.id}
           activeSafetyReview={selected.category === "safety" && selected.status !== "resolved"}
           closedSafetyReview={selected.category === "safety" && selected.status === "resolved"} />}
       </section>}
       {!caseId && <>
         {!staff && !queueError && <section className={`request-card ${styles.card}`}>
-          <h2>{safetyJobId ? "Report a safety concern" : "Get help"}</h2>
+          <h2>{safetyJobId ? "Report a safety concern" : reportChat ? "Report booking chat" : "Get help"}</h2>
           {safetyJobId && <p className="privacy-note">Move somewhere safe before sending this report. If you’re in immediate danger, contact emergency services. Your report goes to HGO support and pauses the booking for review. The other party sees the booking status.</p>}
           {jobId && !safetyJobId && <p className="form-hint">This case will be linked to the booking you opened it from.</p>}
           {payoutId && <p className="form-hint">This case will be linked to the selected payout.</p>}
-          <CaseForm admin={false} jobId={jobId} payoutId={payoutId} safetyJobId={safetyJobId} canAttachScreenshot={screenshotsEnabled && !safetyJobId} />
+          <CaseForm admin={false} jobId={jobId} payoutId={payoutId} safetyJobId={safetyJobId} reportChat={reportChat}
+            canAttachScreenshot={screenshotsEnabled && !safetyJobId && !reportChat} />
         </section>}
         {staff && <section className={`request-card ${styles.card} ${safetyCount > 0 ? styles.priorityCard : ""}`}>
           <h2>Active safety concerns{!safetyResult.error && ` (${safetyCount})`}</h2>
@@ -275,6 +280,8 @@ export default async function SupportPage({ searchParams }: {
               </Link>)}
             {hasEscalations && <Link href={queueUrl("escalated")} aria-current={status === "escalated" ? "page" : undefined}
               className={status === "escalated" ? "btn btn-navy" : "btn btn-outline-dark"}>Escalated</Link>}
+            <Link href={queueUrl("account_deletion")} aria-current={status === "account_deletion" ? "page" : undefined}
+              className={status === "account_deletion" ? "btn btn-navy" : "btn btn-outline-dark"}>Account deletion</Link>
           </nav>}
           {queueError ? <p className="form-error" role="alert">We couldn’t load support cases.</p>
             : cases?.length ? <div className={styles.list}>{cases.slice(0, pageSize).map(item =>
