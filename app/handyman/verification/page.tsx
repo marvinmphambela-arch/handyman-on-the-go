@@ -6,7 +6,7 @@ import VerificationUpload from "../verification-upload";
 export default async function HandymanVerificationPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?role=handyman");
 
   const { data: profile } = await supabase.from("profiles").select("role, verification_status").eq("id", user.id).maybeSingle();
   if (profile?.role !== "handyman") redirect("/account");
