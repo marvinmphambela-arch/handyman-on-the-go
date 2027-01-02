@@ -44,6 +44,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <nav className="container site-resources" aria-label="Help and policies">
             <Link href="/help">Help</Link>
             <Link href="/policies">Policies</Link>
+            <Link href="/delete-account">Delete account</Link>
           </nav>
         </footer>
       </body>

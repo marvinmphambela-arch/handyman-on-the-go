@@ -21,11 +21,12 @@ function isValidSouthAfricanPhone(value: string) {
   return /^(?:0[1-8]\d{8}|\+27[1-8]\d{8})$/.test(compact);
 }
 
-export default function AuthForm({ mode, requestedRole, launchCreditOpen = false, referralCode }: {
+export default function AuthForm({ mode, requestedRole, launchCreditOpen = false, referralCode, returnForDeletion = false }: {
   mode: Mode;
   requestedRole?: Role;
   launchCreditOpen?: boolean;
   referralCode?: string;
+  returnForDeletion?: boolean;
 }) {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -94,7 +95,9 @@ export default function AuthForm({ mode, requestedRole, launchCreditOpen = false
         const supportCase = new URLSearchParams(window.location.search).get("supportCase");
         const validSupportCase = supportCase && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(supportCase);
         let destination = "/account";
-        if (validSupportCase) {
+        if (returnForDeletion) {
+          destination = "/delete-account";
+        } else if (validSupportCase) {
           destination = `/support?case=${supportCase}`;
         } else if (requestedRole) {
           const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();

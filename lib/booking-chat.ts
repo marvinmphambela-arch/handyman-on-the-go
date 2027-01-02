@@ -21,6 +21,8 @@ export type BookingConversation = {
   other_name: string | null;
   status: "confirmed" | "in_progress" | "under_review";
   can_send: boolean;
+  chat_blocked?: boolean;
+  blocked_by_viewer?: boolean;
   confirmed_at: string | null;
   en_route_at: string | null;
   arrived_at: string | null;

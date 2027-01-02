@@ -18,7 +18,7 @@ const safetyReasons = [
   "Other safety concern",
 ];
 
-export default function CaseForm({ jobId, payoutId, caseId, admin, coordinator = false, safetyJobId, activeSafetyReview, closedSafetyReview, canAttachScreenshot = false }: {
+export default function CaseForm({ jobId, payoutId, caseId, admin, coordinator = false, safetyJobId, activeSafetyReview, closedSafetyReview, canAttachScreenshot = false, reportChat = false }: {
   jobId?: string;
   payoutId?: string;
   caseId?: string;
@@ -28,6 +28,7 @@ export default function CaseForm({ jobId, payoutId, caseId, admin, coordinator =
   activeSafetyReview?: boolean;
   closedSafetyReview?: boolean;
   canAttachScreenshot?: boolean;
+  reportChat?: boolean;
 }) {
   const router = useRouter();
   const screenshotInput = useRef<HTMLInputElement>(null);
@@ -42,7 +43,7 @@ export default function CaseForm({ jobId, payoutId, caseId, admin, coordinator =
     const form = event.currentTarget;
     const values = new FormData(form);
     const body = String(values.get("body") ?? "").trim();
-    const subject = String(values.get("subject") ?? "").trim();
+    const subject = reportChat ? "Booking chat report" : String(values.get("subject") ?? "").trim();
     const reason = String(values.get("safetyReason") ?? "");
     if (safetyJobId && !safetyReasons.includes(reason)) {
       setError("Choose a safety reason before sending your report.");
@@ -106,7 +107,7 @@ export default function CaseForm({ jobId, payoutId, caseId, admin, coordinator =
         const { data, error: createError } = safetyJobId
           ? await supabase.rpc("report_booking_safety_concern", { p_job_id: safetyJobId, p_body: safetyReport })
           : await supabase.rpc("create_support_case", {
-            p_category: String(values.get("category")),
+            p_category: reportChat ? "booking" : String(values.get("category")),
             p_subject: subject,
             p_body: body,
             p_job_id: jobId ?? null,
@@ -141,7 +142,7 @@ export default function CaseForm({ jobId, payoutId, caseId, admin, coordinator =
   }
 
   return <form onSubmit={submit} className="form-step">
-    {!caseId && !safetyJobId && <>
+    {!caseId && !safetyJobId && !reportChat && <>
       <label className="field-label" htmlFor="support-category">What do you need help with?</label>
       <select id="support-category" name="category" className="choice-select" defaultValue={payoutId ? "payout" : jobId ? "booking" : "other"}>
         <option value="booking">Booking</option>
@@ -181,7 +182,7 @@ export default function CaseForm({ jobId, payoutId, caseId, admin, coordinator =
     {error && <p className="form-error" role="alert">{error}</p>}
     {admin && activeSafetyReview && <p className="form-hint">Sending a reply keeps the booking paused. When the review is complete, you can resume the booking or cancel it without recording travel compensation. Handle any existing payment through the normal refund process.</p>}
     <div className="button-row">
-      <button type="submit" className="btn btn-orange" disabled={busy}>{busy ? "Saving…" : caseId ? "Send reply" : safetyJobId ? "Send safety report" : "Open support case"}</button>
+      <button type="submit" className="btn btn-orange" disabled={busy}>{busy ? "Saving…" : caseId ? "Send reply" : safetyJobId ? "Send safety report" : reportChat ? "Send chat report" : "Open support case"}</button>
       {admin && caseId && !closedSafetyReview && <button type="submit" value="resolve" className="btn btn-outline-dark" disabled={busy}>{activeSafetyReview ? "Reply and resume booking" : "Reply and resolve"}</button>}
       {admin && activeSafetyReview && <button type="submit" value="cancel-booking" className="btn btn-outline-dark" disabled={busy}>Reply and cancel booking</button>}
     </div>
